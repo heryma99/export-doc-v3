@@ -1369,7 +1369,12 @@ function packSummary(items, opts){
   /* ０ 混箱优先（Amazon 每箱多款清单）：总箱数 = 所有 SKU 占用箱序号的最大值(=最大箱序)。
      混箱识别：存在 boxSeq 数组(解析阶段对「第N箱」列非零计数生成) 且无单SKU箱号范围。
      绝对不能对 SKU 行箱数求和(一箱多SKU会虚高，如本例48SKU占箱和=50≠真实14箱)。 */
-  const hasMixed=its.some(function(it){ return Array.isArray(it.boxSeq)&&it.boxSeq.length; })
+  /* v3.10.12b 收紧混箱判定：仅当全部实质行都是箱矩阵行(boxSeq)才走箱重路径——
+     盒装内容CSV(原厂包装分区=箱号行 + 单件商品分区=箱矩阵行)是混合型，走普通Σ行路径；
+     否则总重只Σ尾块箱重、漏掉箱号行重量(A17 表头46.05≠明细192.85 事故) */
+  const _sub=its.filter(function(it){ return (+it.qty||0)>0||(+it.gw||0)>0||String(it.boxNo||'').trim()||(Array.isArray(it.boxSeq)&&it.boxSeq.length); });
+  const hasMixed=_sub.length>0
+                && _sub.every(function(it){ return Array.isArray(it.boxSeq)&&it.boxSeq.length; })
                 && !its.some(function(it){ return /\d+[~\-～]\d+/.test(String(it.boxNo||'')); });
   if(hasMixed){
     /* 报关总重：按去重箱序求和(每箱只计一次)，避免同箱被多SKU行重复累加。
@@ -1411,7 +1416,13 @@ function packSummary(items, opts){
       /* ③ boxNo 去重 + 范围展开 */
       its.forEach(function(it,i){
         const k=it.boxNo?('B:'+it.boxNo):('R:'+i);
-        if(seen[k]==null){
+        if(it._gwFinal){   /* v3.10.12b 精确分摊行不去重：同箱多行各持份额, Σ行=箱重 */
+          seen[k]=seen[k]||{gw:0,nw:0};
+          const cnt=parseBoxNoCount(it.boxNo);
+          for(let c2=0;c2<cnt;c2++) boxes.push(k);
+          gw+=(+it.gw||0); nw+=(+it.nw||0);
+        }
+        else if(seen[k]==null){
           seen[k]={gw:+it.gw||0,nw:+it.nw||0};
           const cnt=parseBoxNoCount(it.boxNo);
           for(let c=0;c<cnt;c++) boxes.push(k);
