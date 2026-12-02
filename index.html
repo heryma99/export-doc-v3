@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261124：物流申报要素模板(输出页末卡片/整套工作簿末页sheet/独立文件) / 采购合同型号列行高按SKU自适应(超6行缩字号)</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261202：Amazon盒装内容CSV多分区解析(原厂包装/单件商品双版式,残渣行清零/数量箱重箱号全带出) / 打印区域双绝对引用 / 全单据统一A4打印规范</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -1124,8 +1124,8 @@ function parseGrid(grid,forceSku,opts){
   const fixedBw=+opts.fixedBoxWeight||0;
   grid=(grid||[]).filter(function(r){return Array.isArray(r);});
   const hr=detectHeadRow(grid);
-  const head=(grid[hr]||[]).map(function(c){return String(c==null?'':c).trim();});
-  const m=mapColumns(head);
+  let head=(grid[hr]||[]).map(function(c){return String(c==null?'':c).trim();});
+  let m=mapColumns(head);
   if(forceSku!=null&&forceSku>=0) m.sku=forceSku;
   /* Amazon 混箱清单(每箱多款)：识别「第N箱」列 + 尾部箱信息块(Box length/width/height (CM))。
      尾部块行首标签 + 每箱一列(第2列=第1箱)，用于按箱提取纸箱规格。 */
@@ -1146,7 +1146,25 @@ function parseGrid(grid,forceSku,opts){
       }
     }
   }
-  const headKey=normHead(head[m.sku]||'');
+  /* v3.10.12 Amazon 盒装内容CSV 多分区：预扫描任意列位置的尾部箱信息块(包装箱重量/长宽高/箱号)，
+     标签行特征=第一列为空(与表头行区分)；供第二分区(箱子N的商品数量版式)读取每箱重/真箱号 */
+  let secTailW=null,secTailL=null,secTailWd=null,secTailH=null,secTailNo=null;
+  for(let _i=hr+1;_i<grid.length;_i++){
+    const _r=grid[_i]||[];
+    if(String(_r[0]==null?'':_r[0]).trim()) continue;
+    for(let _j=0;_j<_r.length;_j++){
+      const _lab=normHead(_r[_j]||''); if(!_lab) continue;
+      if(_lab.indexOf('包装箱重量')===0){ if(!secTailW) secTailW=_r; }
+      else if(_lab.indexOf('包装箱长度')===0){ if(!secTailL) secTailL=_r; }
+      else if(_lab.indexOf('包装箱宽度')===0){ if(!secTailWd) secTailWd=_r; }
+      else if(_lab.indexOf('包装箱高度')===0){ if(!secTailH) secTailH=_r; }
+      else if(_lab.indexOf('箱号')===0){ if(!secTailNo) secTailNo=_r; }
+    }
+  }
+  /* 分区上下文：默认=第一套表头(第N箱列/尾部块)；遇重复表头行(第二分区)时重建 */
+  let _secCols=boxCols, _secW=boxWeights, _secNo=boxNoRow, _secL=[lenRow,widRow,heiRow];
+  const _m0=m;   /* 缺列提示按第一套表头口径(分区2的列由箱块兜底, 不算缺失) */
+  let headKey=normHead(head[m.sku]||'');
   const rows=[];
   for(let i=hr+1;i<grid.length;i++){
     const c=grid[i]||[];
@@ -1159,7 +1177,22 @@ function parseGrid(grid,forceSku,opts){
     if(!skuRaw&&m.msku>=0) skuRaw=g('msku'); /* SKU 列优先；MSKU 列兜底(Amazon 混箱清单 SKU 列常为空) */
     const sku=skuRaw?skuRaw.split('@')[0].trim():'';   /* FBA MSKU 站点后缀(如 1C56-2@us) → 只留 1C56-2 */
     if(!sku) continue;
-    if(headKey&&normHead(sku)===headKey) continue;   /* 跳过重复表头行 */
+    /* v3.10.12 分区标题行(单件商品（N 箱）/原厂包装发货（N 箱）等, 整行仅此一格)跳过——不再生成残渣行 */
+    const _c0=normHead(c[0]||'');
+    if(_c0&&/^(原厂包装发货|单件商品|混合商品|混合裝箱)\d*箱?$/.test(_c0)&&!c.some(function(x,k){return k>0&&String(x==null?'':x).trim();})) continue;
+    if(headKey&&normHead(sku)===headKey){
+      /* v3.10.12 多分区表头：重建列映射(第二分区 商品总数/箱子N的商品数量列位与第一分区不同)，
+         后续行按新版式读取；箱子N列即分区箱矩阵(供真箱重精确分摊/真箱号) */
+      const _h2=(c||[]).map(function(x){return String(x==null?'':x).trim();});
+      const _m2=mapColumns(_h2);
+      if(_m2&&_m2.sku>=0&&(_m2.qty>=0||_m2.name>=0)){
+        m=_m2; head=_h2; headKey=normHead(head[m.sku]||'');
+        _secCols=[];
+        head.forEach(function(h2,j2){ const _h2n=normHead(h2); if(/^箱子\d+的商品数量$/.test(_h2n)||/^第\d+箱$/.test(_h2n)) _secCols.push(j2); });
+        _secW=secTailW; _secNo=secTailNo; _secL=[secTailL,secTailWd,secTailH];
+      }
+      continue;
+    }
     let gw=numv(g('gw'));
     let nw=numv(g('nw'));
     const nwUp=!!numv(g('nw'));   /* 2026-10-15：标记净重是否来自上传列（兜底/推导值可被箱重重算覆盖） */
@@ -1194,11 +1227,11 @@ function parseGrid(grid,forceSku,opts){
     let box=g('box');
     if(!box){const L=numv(g('length')),W=numv(g('width')),H=numv(g('height'));if(L&&W&&H) box=L+'*'+W+'*'+H;}
     /* Amazon 混箱：该 SKU 落在「第N箱」→ 从尾部箱信息块取该箱长宽高拼 box */
-    if(!box&&boxCols.length&&lenRow&&widRow&&heiRow){
-      for(let bi=0;bi<boxCols.length;bi++){
-        if(numv(c[boxCols[bi]])>0){
+    if(!box&&_secCols.length&&_secL[0]&&_secL[1]&&_secL[2]){
+      for(let bi=0;bi<_secCols.length;bi++){
+        if(numv(c[_secCols[bi]])>0){
           /* 尾部块箱值列与主表头「第N箱」列索引一致(都在第9列起) */
-          const L=numv(lenRow[boxCols[bi]]),W=numv(widRow[boxCols[bi]]),H=numv(heiRow[boxCols[bi]]);
+          const L=numv(_secL[0][_secCols[bi]]),W=numv(_secL[1][_secCols[bi]]),H=numv(_secL[2][_secCols[bi]]);
           if(L&&W&&H){ box=L+'*'+W+'*'+H; break; }
         }
       }
@@ -1208,18 +1241,18 @@ function parseGrid(grid,forceSku,opts){
     let mixBoxCnt=bc, boxSeq=[];
     let boxSeqW=[];
     let _seqQV=null;   /* v2.36：该行在各箱的件数分布(与 boxCols 同序)，供真箱重精确分摊 */
-    if(boxCols.length>=1){   /* 横向混箱(每箱多款)：只要有「第N箱」列即识别为混箱(单箱多款 boxCols=1 也识别)；去掉 !g('boxNo') 以免「序号」列误阻断 */
-      boxSeq=boxCols.filter(function(j){ return numv(c[j])>0; })
-                    .map(function(j){ return boxCols.indexOf(j)+1; }); /* 第N箱序号(1-based) */
-      _seqQV=boxCols.filter(function(j){ return numv(c[j])>0; }).map(function(j){ return numv(c[j]); });
+    if(_secCols.length>=1){   /* 横向混箱(每箱多款)/盒装内容分区(箱子N的商品数量)：有箱矩阵列即识别 */
+      boxSeq=_secCols.filter(function(j){ return numv(c[j])>0; })
+                    .map(function(j){ return _secCols.indexOf(j)+1; }); /* 箱序(1-based,分区上下文) */
+      _seqQV=_secCols.filter(function(j){ return numv(c[j])>0; }).map(function(j){ return numv(c[j]); });
       mixBoxCnt=boxSeq.length;
       /* 重量回填④：尾部「Weight of box」块按箱序(boxSeq,1-based)给出每箱重。
          行级 gw = 该SKU所占比箱重之和(供 PACKING LIST 明细行)；boxSeqW 同步存每箱重，供报关总重去重求和(每箱只计一次) */
-      if(boxSeq.length && boxWeights){
+      if(boxSeq.length && _secW){
         /* boxSeqW 与 boxSeq 同序对齐：boxSeq[k]=箱序(k+1) 对应 boxCols[k] 列；
            必须用箱列 0-based 下标读 boxWeights(boxWeights 是 0-based 数组)，
            不能用箱序当下标(否则右移一列且漏末箱，重量少算) */
-        boxSeqW=boxCols.filter(function(j){ return numv(c[j])>0; }).map(function(j){ return numv(boxWeights[j]); });
+        boxSeqW=_secCols.filter(function(j){ return numv(c[j])>0; }).map(function(j){ return numv(_secW?_secW[j]:0); });
         const wsum=boxSeqW.reduce(function(a,x){return a+x;},0);
         /* 2026-10-15 修复优先级反转：文件箱重(实际称重)必须优先于商品库单件推导——
            此前 if(!gw) 使库兜底值(净重×qty / +1.3×件数)抢占 gw，有箱重数据的票反而用库值(31.04事故)。
@@ -1238,14 +1271,15 @@ function parseGrid(grid,forceSku,opts){
     const _model=(_sm0?(_sm0.style||''):'')||sku;
     rows.push({sku:sku,qty:qty,gw:gw,nw:nw,bw:bw,
       box:box,boxNo:g('boxNo'),no:g('no')||opts.sourceName||'',boxCnt:mixBoxCnt,boxSeq:boxSeq,boxSeqW:boxSeqW,_seqQ:_seqQV,
-      asin:g('asin'),fnsku:g('fnsku'),name:_name,model:_model,shop:g('shop'),pallet:g('pallet')||g('palletSize')});
+      asin:g('asin'),fnsku:g('fnsku'),name:_name,model:_model,shop:g('shop'),pallet:g('pallet')||g('palletSize'),
+      _secCols:_secCols,_secW:_secW,_secNo:_secNo});
   }
   const missing=[];
-  ['sku','qty','gw','boxNo'].forEach(function(k){ if(m[k]<0) missing.push(k); });
-  if(m.nw<0 && m.gw<0) missing.push('nw');         /* 有毛重即可推导净重，不再报缺失 */
-  if(m.box<0 && (m.length<0 || m.width<0 || m.height<0)) missing.push('box'); /* 有长/宽/高即可拼箱规，不再报缺失 */
-  if(m.no<0) missing.push('no');                    /* 单号缺失仅提示，不阻断；下游表头可补 */
-  if(m.bw<0) missing.push('bw');                    /* bw 缺失仅提示（有 box_specs/固定值兜底），不阻断 */
+  ['sku','qty','gw','boxNo'].forEach(function(k){ if(_m0[k]<0) missing.push(k); });
+  if(_m0.nw<0 && _m0.gw<0) missing.push('nw');         /* 有毛重即可推导净重，不再报缺失 */
+  if(_m0.box<0 && (_m0.length<0 || _m0.width<0 || _m0.height<0)) missing.push('box'); /* 有长/宽/高即可拼箱规，不再报缺失 */
+  if(_m0.no<0) missing.push('no');                    /* 单号缺失仅提示，不阻断；下游表头可补 */
+  if(_m0.bw<0) missing.push('bw');                    /* bw 缺失仅提示（有 box_specs/固定值兜底），不阻断 */
   /* 混箱标志：识别到「第N箱」列且行级无箱号范围 → 判定为 Amazon 混箱(每箱多款)。
      混箱总箱数 = boxCols.length(第N箱列数)，不能对 SKU 行箱数求和(一箱多SKU会虚高)。 */
   const mixedBox = boxCols.length>=1 && !rows.some(function(r){ return /\d+[~\-～]\d+/.test(String(r.boxNo||'')); });
@@ -1254,13 +1288,17 @@ function parseGrid(grid,forceSku,opts){
      精确分摊：行毛重=Σ(箱重×该行在该箱件数/该箱总件数)——合计件数由各行矩阵值累加；Σ行=Σ箱重恒等（=packSummary 去重合计=A17 比对基准）。
      边界①缺重箱：按有重箱「单件均毛×该箱件数」兜底；②Σ箱重 vs 文件头总重量不一致：以箱重为准（A17 基准即 packSummary=Σ箱重），missing 提示差异；
      ③标签中英文兼容、非箱列杂值按列对齐自动忽略；④解析失败/无 footer 自动落回 v2.35 比例分摊，行为只升不降。 */
-  if(boxCols.length&&boxWeights&&rows.some(function(r){return r._seqQ&&r._seqQ.length;})){
-    const _nB=boxCols.length,_qt=[];
+  const _ar0=(function(){for(let _i2=0;_i2<rows.length;_i2++){if(rows[_i2]._seqQ&&rows[_i2]._seqQ.length)return rows[_i2];}return null;})();
+  const _aCols=_ar0?((_ar0._secCols&&_ar0._secCols.length)?_ar0._secCols:boxCols):boxCols;
+  const _aW=_ar0?(_ar0._secW||boxWeights):boxWeights;
+  const _aNo=_ar0?(_ar0._secNo||boxNoRow):boxNoRow;
+  if(_aCols.length&&_aW&&rows.some(function(r){return r._seqQ&&r._seqQ.length;})){
+    const _nB=_aCols.length,_qt=[];
     /* 对齐修复（v2.36）：_seqQ 按占用箱压缩（与 boxSeq 同序），必须经 boxSeq[k]-1 定位箱下标累加，
        直接按 _seqQ 下标累加会把单箱行误计到第 0 箱（TRPR5 实测 Σ行 14.6≠50.75 事故） */
     rows.forEach(function(r){(r.boxSeq||[]).forEach(function(bs,k){const q=(r._seqQ||[])[k]||0;const bi=(+bs||1)-1;_qt[bi]=(_qt[bi]||0)+(+q||0);});});
     const _bw2=[];
-    for(let k=0;k<_nB;k++)_bw2[k]=numv(boxWeights[boxCols[k]]);
+    for(let k=0;k<_nB;k++)_bw2[k]=numv(_aW[_aCols[k]]);
     let _sw=0,_sq2=0;
     for(let k=0;k<_nB;k++){if(_bw2[k]>0){_sw+=_bw2[k];_sq2+=(_qt[k]||0);}}
     const _unit=(_sq2>0&&_sw>0)?_sw/_sq2:0;
@@ -1280,7 +1318,7 @@ function parseGrid(grid,forceSku,opts){
         r.gw=Math.round(g2*1000)/1000;
         r.nw=Math.max(0,Math.round((g2-f2)*1000)/1000);
         r._gwFinal=1;
-        if(boxNoRow){const bn=r.boxSeq.map(function(k){return String(boxNoRow[boxCols[k-1]]||'').trim();}).filter(Boolean);if(bn.length)r.boxNo=bn.join(';');}
+        if(_aNo){const bn=r.boxSeq.map(function(k){return String(_aNo[_aCols[k-1]]||'').trim();}).filter(Boolean);if(bn.length)r.boxNo=bn.join(';');}
       });
       adjustResidual(rows,_sumW,'gw');
       adjustResidual(rows,Math.round((_rawG-_rawF)*1000)/1000,'nw');
