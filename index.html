@@ -4514,7 +4514,8 @@ function partyEditSave(t,di){
   if(nv!==old&&!confirm('名称将由「'+old+'」改为「'+nv+'」。\n地址/联系人/邮箱档案会同步迁移；已生成草单中的旧名称不会自动更新。确认修改？'))return;
   if(nv!==old){if(t==='buyer')updBuyer(di,nv);else updParty(t,di,nv);}
   if(t==='shipper'){updCode(di,'usci',gv('pe_usci'));updCode(di,'reg',gv('pe_reg'));}
-  if(t!=='buyer'){setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
+  if(t==='buyer'){setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13e 采购主体字段完善: 存入按名称键控的共享档案表, 与发货人同名即同一份档案 */
+  else {setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
   partyEdit=null;renderSetBody();
 }
 /* 采购主体 */
@@ -4721,10 +4722,10 @@ return `<tr><td>${esc(s)}</td><td>${esc(c.usci||'')}</td><td>${esc(c.reg||'')}</
       </div>
       <div class="cd">
         <div class="hd"><div class="bar" style="background:#7F77DD"></div><p class="ttl">采购主体</p><span class="cnt">${buyers.length} 个</span></div>
-        <table><tr><th style="width:74%">名称(采购合同「采购方」)</th><th style="width:26%">操作</th></tr><tbody>
-          ${buyers.map((s,i)=>{const di=DB.buyerParties.indexOf(s);const ed=partyEdit&&partyEdit.t==='buyer'&&partyEdit.di===di;
-if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><button class="btn add" onclick="partyEditSave('buyer',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
-return `<tr><td>${esc(s)}</td><td><button class="btn" onclick="partyEditOn('buyer',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该采购主体?'))delBuyer(${di})">删除</button></td></tr>`;}).join('')}
+        <table><tr><th style="width:16%">名称(采购合同「采购方」)</th><th style="width:18%">地址</th><th style="width:10%">联系人</th><th style="width:10%">联系人(简体)</th><th style="width:8%">手机</th><th style="width:9%">电话</th><th style="width:14%">邮箱</th><th style="width:15%">操作</th></tr><tbody>
+          ${buyers.map((s,i)=>{const di=DB.buyerParties.indexOf(s);const p=partyProfile(s);const ed=partyEdit&&partyEdit.t==='buyer'&&partyEdit.di===di;
+if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><button class="btn add" onclick="partyEditSave('buyer',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
+return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'—')}</td><td>${esc(p.contact||'—')}</td><td>${esc(p.contactS||'—')}</td><td>${esc(p.tel||'—')}</td><td>${esc(p.phone||'—')}</td><td>${esc(p.email||'—')}</td><td><button class="btn" onclick="partyEditOn('buyer',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该采购主体?'))delBuyer(${di})">删除</button></td></tr>`;}).join('')}
         </tbody></table>
         <div class="add"><input id="newBuyer" placeholder="+ 新增采购主体"><button class="btn add" onclick="addBuyer()">添加</button></div>
       </div>
