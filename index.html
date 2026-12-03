@@ -4511,7 +4511,7 @@ function partyEditSave(t,di){
   if(nv!==old&&!confirm('名称将由「'+old+'」改为「'+nv+'」。\n地址/联系人/邮箱档案会同步迁移；已生成草单中的旧名称不会自动更新。确认修改？'))return;
   if(nv!==old){if(t==='buyer')updBuyer(di,nv);else updParty(t,di,nv);}
   if(t==='shipper'){updCode(di,'usci',gv('pe_usci'));updCode(di,'reg',gv('pe_reg'));}
-  if(t!=='buyer'){setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));setPartyProfile(nv,'scName',hardT(gv('pe_scName')));setPartyProfile(nv,'scAddr',hardT(gv('pe_scAddr')));setPartyProfile(nv,'scContact',hardT(gv('pe_scContact')));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
+  if(t!=='buyer'){setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
   partyEdit=null;renderSetBody();
 }
 /* 采购主体 */
@@ -4556,6 +4556,15 @@ function parseInvNo(v){
   return {date:'20'+y+'-'+mo+'-'+dd};
 }
 function setPartyProfile(name,f,v){if(!DB.parties.profiles)DB.parties.profiles={};if(!DB.parties.profiles[name])DB.parties.profiles[name]={};DB.parties.profiles[name][f]=v;save();savedTip();}
+/* v3.10.13c 销售合同信息(繁体)独立卡片保存：录入简体保存即硬转繁体(OpenCC 全量单字表) */
+function saveScInfo(di){
+  const s=DB.parties.shippers[di]; if(!s) return;
+  const gv=function(id){const e=document.getElementById(id);return e?String(e.value).trim():'';};
+  setPartyProfile(s,'scName',hardT(gv('scI_'+di+'_name')));
+  setPartyProfile(s,'scAddr',hardT(gv('scI_'+di+'_addr')));
+  setPartyProfile(s,'scContact',hardT(gv('scI_'+di+'_contact')));
+  renderSetBody();
+}
 /* v2.18：行内自动保存的右下角反馈（"✓ 已保存"闪现 1.4s）—— 主体维护无保存按钮，靠它确认修改已生效 */
 function savedTip(){let t=document.getElementById('savedTipEl');if(!t){t=document.createElement('div');t.id='savedTipEl';t.style.cssText='position:fixed;right:18px;bottom:18px;z-index:99999;background:#123c26;color:#7fe0a7;border:1px solid #2a6b45;padding:6px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none';document.body.appendChild(t);}t.textContent='✓ 已保存';t.style.opacity='1';clearTimeout(t._h);t._h=setTimeout(function(){t.style.opacity='0';},1400);}
 /* 一级供应商档案：一级供应商 → {addr,contact,email,tel}(采购合同乙方信息) */
@@ -4682,21 +4691,28 @@ function renderSetBody(){
       </div>
       <div class="cd">
         <div class="hd"><div class="bar" style="background:#378ADD"></div><p class="ttl">境内发货人</p><span class="cnt">${shippers.length} 个</span></div>
-        <table><tr><th style="width:14%">名称</th><th style="width:13%">统一社会信用代码</th><th style="width:12%">海关注册编码</th><th style="width:17%">地址(销售合同乙方/采购合同甲方)</th><th style="width:8%">联系人</th><th style="width:8%">联系人(简体)</th><th style="width:7%">手机</th><th style="width:8%">电话</th><th style="width:12%">邮箱</th><th style="width:14%">销售合同-公司全称(繁)</th><th style="width:12%">销售合同-地址(繁)</th><th style="width:9%">销售合同-联系人(繁)</th><th style="width:8%">操作</th></tr><tbody>
+        <table><tr><th style="width:14%">名称</th><th style="width:13%">统一社会信用代码</th><th style="width:12%">海关注册编码</th><th style="width:17%">地址(销售合同乙方/采购合同甲方)</th><th style="width:8%">联系人</th><th style="width:8%">联系人(简体)</th><th style="width:7%">手机</th><th style="width:8%">电话</th><th style="width:12%">邮箱</th><th style="width:8%">操作</th></tr><tbody>
           ${shippers.map((s,i)=>{const di=DB.parties.shippers.indexOf(s);const c=(DB.parties.codes&&DB.parties.codes[s])||{};const p=partyProfile(s);const ed=partyEdit&&partyEdit.t==='shipper'&&partyEdit.di===di;
 if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_usci" value="${esc(c.usci||'')}" placeholder="18位"></td><td><input id="pe_reg" value="${esc(c.reg||'')}" placeholder="10位"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><button class="btn add" onclick="partyEditSave('shipper',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>
-      <tr><td colspan="10" style="background:#f2faf5;border:1px solid #bcd8c8;padding:10px 12px">
-        <div style="font-size:12px;font-weight:700;color:#1a7f4e;margin-bottom:6px">🟢 销售合同信息（繁体专用 · 供销售合同乙方自动引用 · 录入简体保存时自动转繁体）</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <label style="font-size:11px;color:#557d68">公司全稱（繁體）<br><input id="pe_scName" value="${esc(p.scName||'')}" placeholder="如：井太蘭（東莞）貿易有限公司" style="width:230px"></label>
-          <label style="font-size:11px;color:#557d68">公司地址（繁體）<br><input id="pe_scAddr" value="${esc(p.scAddr||'')}" placeholder="廣東省東莞市厚街鎮××倉" style="width:220px"></label>
-          <label style="font-size:11px;color:#557d68">聯絡人（繁體）<br><input id="pe_scContact" value="${esc(p.scContact||'')}" placeholder="馬金火" style="width:130px"></label>
-        </div>
-        <div style="font-size:11px;color:#8a93a3;margin-top:5px">不填则销售合同自动把现有简体字段硬转繁体；此块仅供销售合同使用，送货单/采购合同等不受影响</div>
-      </td></tr>`;
-return `<tr><td>${esc(s)}</td><td>${esc(c.usci||'')}</td><td>${esc(c.reg||'')}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.scName||'—')}</td><td>${esc(p.scAddr||'—')}</td><td>${esc(p.scContact||'—')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td><button class="btn" onclick="partyEditOn('shipper',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该发货人?'))delParty('shipper',${di})">删除</button></td></tr>`;}).join('')}
+
+return `<tr><td>${esc(s)}</td><td>${esc(c.usci||'')}</td><td>${esc(c.reg||'')}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td><button class="btn" onclick="partyEditOn('shipper',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该发货人?'))delParty('shipper',${di})">删除</button></td></tr>`;}).join('')}
         </tbody></table>
         <div class="add"><input id="newParty_shipper" placeholder="+ 新增境内发货人"><button class="btn add" onclick="addParty('shipper')">添加</button></div>
+      </div>
+      <div class="cd">
+        <div class="hd"><div class="bar" style="background:#1A7F4E"></div><p class="ttl">销售合同信息（繁体）</p><span class="cnt">销售合同乙方自动引用 · 录入简体保存即硬转繁体</span></div>
+        ${shippers.map((s,i)=>{const di=DB.parties.shippers.indexOf(s);const p=partyProfile(s);
+          return \`<div style="border:1px solid #bcd8c8;background:#f8fcf9;border-radius:8px;padding:10px 12px;margin:8px 10px">
+            <div style="font-size:12px;font-weight:700;color:#1a7f4e;margin-bottom:6px">\${esc(s)}</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+              <label style="font-size:11px;color:#557d68">公司全稱（繁體）<br><input id="scI_\${di}_name" value="\${esc(p.scName||'')}" placeholder="井太蘭（東莞）貿易有限公司" style="width:240px"></label>
+              <label style="font-size:11px;color:#557d68">公司地址（繁體）<br><input id="scI_\${di}_addr" value="\${esc(p.scAddr||'')}" placeholder="廣東省東莞市厚街鎮××倉" style="width:230px"></label>
+              <label style="font-size:11px;color:#557d68">聯絡人（繁體）<br><input id="scI_\${di}_contact" value="\${esc(p.scContact||'')}" placeholder="馬金火" style="width:120px"></label>
+              <button class="btn add" onclick="saveScInfo(\${di})" style="margin-bottom:2px">保存</button>
+            </div>
+            <div style="font-size:11px;color:#8a93a3;margin-top:4px">录入简体保存时自动硬转繁体（OpenCC 全量单字表 2743 字对）；不填则销售合同生成时自动把现有简体字段硬转繁体。仅销售合同引用，送货单/采购合同不受影响</div>
+          </div>\`;}).join('')}
+        ${shippers.length?'':'<p class="muted" style="margin:8px 10px">请先在「境内发货人」卡片添加发货人</p>'}
       </div>
       <div class="cd">
         <div class="hd"><div class="bar" style="background:#7F77DD"></div><p class="ttl">采购主体</p><span class="cnt">${buyers.length} 个</span></div>
