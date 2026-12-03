@@ -1,6 +1,6 @@
 {
   "_v": "export-doc-v3-config",
-  "_at": "2026-11-19T10:23:11.867Z",
+  "_at": "2026-12-03T09:17:13.878Z",
   "parties": {
     "shippers": [
       "井太兰(东莞)贸易有限公司",
@@ -28,11 +28,15 @@
     "profiles": {
       "井太兰(东莞)贸易有限公司": {
         "addr": "广东省东莞市厚街镇恒通路6号3栋601室",
-        "contact": "曾麗嫻",
+        "contact": "",
         "email": "zlx@jtl-trade.com",
         "tel": "/",
         "phone": "/",
-        "contactS": "曾丽娴"
+        "contactS": "曾丽娴",
+        "scName": "井太蘭(東莞)貿易有限公司",
+        "scAddr": "廣東省東莞市厚街鎮恆通路6號3栋601室",
+        "scContact": "曾麗嫺",
+        "scEmail": "zlx@jtl-trade.com"
       },
       "Leading Trade One Limited": {
         "addr": "FLAT/RM 1911 LEE GARDEN ONE 33 HYSAN AVENUE CAUSEWAY BAY，HONGKONG",
@@ -53,11 +57,15 @@
       },
       "深圳祥拓国际贸易有限公司": {
         "addr": "深圳市南山区粤海街道科技园社区科苑路6号科技园工业大厦E658",
-        "contact": "馬金火",
+        "contact": "",
         "tel": "/",
         "phone": "/",
-        "email": "mjh@xt.com",
-        "contactS": "马金火"
+        "email": "business@xiangtuotrade.com",
+        "contactS": "马金火",
+        "scName": "深圳祥拓國際貿易有限公司",
+        "scAddr": "深圳市南山區粵海街道科技園社區科苑路6號科技園工業大廈E658",
+        "scContact": "馬金火",
+        "scEmail": "business@xiangtuotrade.com"
       }
     }
   },
@@ -143,7 +151,9 @@
     "account": "",
     "bank": "",
     "name": "",
-    "no": ""
+    "no": "",
+    "bankT": "",
+    "nameT": ""
   },
   "bankAccounts": [
     {
@@ -154,7 +164,9 @@
       "name": "井太兰(东莞)贸易有限公司",
       "no": "769914704010008",
       "owner": "",
-      "swift": "CMBCCNBS195"
+      "swift": "CMBCCNBS195",
+      "nameT": "井太蘭(東莞)貿易有限公司",
+      "bankT": "招商銀行股份有限公司東莞厚街支行"
     },
     {
       "cur": "USD 美元",
@@ -164,7 +176,9 @@
       "name": "井太兰(东莞)贸易有限公司",
       "no": "769914704032008",
       "owner": "",
-      "swift": ""
+      "swift": "",
+      "nameT": "井太蘭(東莞)貿易有限公司",
+      "bankT": "招商銀行股份有限公司東莞厚街支行"
     },
     {
       "cur": "CNY 人民币",
