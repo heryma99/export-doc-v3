@@ -353,6 +353,7 @@ async function stampPurchaseSheet(ws,tpl,items,pctx){
   ws.getCell(tailStart+25,1).value='授权代表（签字）：________________________';
   ws.getCell(tailStart+25,4).value='授权代表（签字）：________________________';
   ws.getCell(tailStart+26,1).value='签署日期：'+(pctx.psignDate||'');   ws.getCell(tailStart+26,4).value='签署日期：'+(pctx.psignDate||'');   /* 2026-11-18 用户确认:签署日期自动填签订日期(header.signDate,与销售合同同源/A14同源),空则留标签手填,烤入模板R49预印2026被运行时覆盖 */
+  [24,25,26].forEach(function(rr){ [1,4].forEach(function(col){ const c=ws.getCell(tailStart+rr,col); c.alignment=Object.assign({},c.alignment||{},{vertical:'bottom'}); }); });   /* v3.10.14e 落款三行两侧底端对齐(修甲方授权代表贴顶/乙方贴底错位) */
   /* 2026-10-13 用户拍板A：采购合同日期口径=交货日期，删除尾部「签订日期」行（原与销售合同共用 signDate 字段，口径错误） */
   autoHeightsExcelJS(ws,widths);   /* 行高自适应(2026-09-11): 模板个别行高不足(如 R24/R35/R40/R41)按内容加高, 只增不减 */
 }
@@ -3798,8 +3799,10 @@ function xlsContract(c,d,idx){
   row('');
   two('甲方（盖章）：'+bName,'乙方（盖章）：'+supName);
   two('授权代表（签字）：________________________','授权代表（签字）：________________________');
+  const _authRi=r-1;   /* v3.10.14e 授权代表行行号(供底端对齐) */
   two('签署日期：'+((typeof fmtDateCN==='function')?(fmtDateCN(H.pSignDate||H.signDate)||'______年____月____日'):'______年____月____日'),'签署日期：'+((typeof fmtDateCN==='function')?(fmtDateCN(H.pSignDate||H.signDate)||'______年____月____日'):'______年____月____日')); /* v3.8 采购签订日期独立字段 */
   var _wsC=xwsFrom(R,MG,[{wch:18},{wch:14},{wch:14},{wch:14},{wch:18},{wch:14},{wch:14},{wch:14}]);
+  ['A','D'].forEach(function(col){ const cc=_wsC[col+(_authRi+1)]; if(cc){ cc.s=cc.s||{}; cc.s.alignment=Object.assign({},cc.s.alignment||{},{vertical:'bottom'}); } });   /* v3.10.14e 授权代表行两侧底端对齐 */
   autoHeightsSheetJS(_wsC);   /* 行高自适应(2026-09-11): 兜底采购合同长条款行加高 */
   hardSheetCells(_wsC,jianAll);   /* v3.10.14 导出关卡: 国内采购合同必须简体 */
   return _wsC;
