@@ -3579,7 +3579,7 @@ function xlsTable(type,d){
     /* R7 列头 */ addRow(['Mark & No','Description','Model','Quantity','','Unit price('+d.cur+')','Amount('+d.cur+')']); r++;
     /* R8-R12 数据 (繁体 fan) */
     const ds=r;
-    d.lines.forEach((l,i)=>{ addRow([i===0?'N/M':'',fan(l.name),l.model,l.qty,'個',(+l.declCur).toFixed(4),(+l.amountCur).toFixed(2)]); r++; });
+    d.lines.forEach((l,i)=>{ addRow([i===0?'N/M':'',fan(l.name),l.model,l.qty,'个',(+l.declCur).toFixed(4),(+l.amountCur).toFixed(2)]); r++; });   /* v3.10.14b 单位与装箱单统一为简体个 */
     if(r>ds) addVMerge(MG,0,ds,r-1);
     /* R13 TOTAL:(币种动态) A13:F13合并 + G13金额 */
     putCell(R,r,0,'TOTAL:('+d.cur+')'); addMerge(MG,r,0,5); putCell(R,r,6,(+d.totalAmountCur).toFixed(2)); r++;
