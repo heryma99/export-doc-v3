@@ -372,7 +372,7 @@ async function purchaseTplDownload(d,suffix){
     var items=(c.items||[]).map(function(l){ var up=decRound((+l.cost||0)*1.13,4); return {name:l.name,model:l.model,mat:l.mat||'',unit:l.unit||'个',qty:(+l.qty||0),up:up.toFixed(4),sub:decRound(up*(+l.qty||0),2).toFixed(2)}; });
     var pctx={no:c._no,aName:aName,bName:c.supplier,aAddr:aAddr,bAddr:PB.addr||'',cur:curTxt,
       deliveryDate:(typeof fmtDateCN==='function')?fmtDateCN(H.pdeliveryDate)||'':(H.pdeliveryDate||''),
-      deliveryPlace:H.deliveryPlace||cleanDeliveryPlace(partyProfile(H.shipper||'').addr),acctBank:PA.bank||'',acctNo:PA.no||'',
+      deliveryPlace:H.deliveryPlace||cleanDeliveryPlace((function(){const _pp=partyProfile(H.shipper||'')||{};return _pp.deliveryAddr||_pp.addr||'';})()),acctBank:PA.bank||'',acctNo:PA.no||'',
       signDate:((typeof fmtDateCN==='function')?fmtDateCN(H.signDate):(H.signDate||'')),       psignDate:((typeof fmtDateCN==='function')?fmtDateCN(H.pSignDate||H.signDate):(H.pSignDate||H.signDate||''))};
     await stampPurchaseSheet(ws,wbTpl.getWorksheet('合同'),items,pctx);
   }
@@ -860,7 +860,7 @@ function hardT(s){return (s==null?'':String(s)).split('').map(function(ch){retur
 
 DB=load()||defaultDB();
 /* v3.10.13d 销售合同(繁)字段自动预填：每个发货人档案缺 sc* 时, 用其已维护的名称/地址/联系人/邮箱硬转繁体填入(井太兰/深圳祥拓等即刷即有) */
-(function(){let _ch=false;(DB.parties.shippers||[]).forEach(function(s){const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(!p.scName){p.scName=hardT(s);_ch=true;}if(p.scAddr===undefined){p.scAddr=hardT(p.addr||'');_ch=true;}if(p.scContact===undefined){p.scContact=hardT(p.contactS||p.contact||'');_ch=true;}if(p.scEmail===undefined){p.scEmail=p.email||'';_ch=true;}});(DB.orders||[]).forEach(function(o){if(!o.currency){o.currency='CNY 人民币';_ch=true;}});/* v3.10.13h 银行账户繁体预填: bankT/nameT 缺失时用开户行/户名硬转繁体(销售合同专用,人工可在维护卡片改写覆盖) */(function(){const _bs=[DB.bankInfo].concat(DB.bankAccounts||[]).filter(Boolean);_bs.forEach(function(b){if(b.bankT===undefined){b.bankT=hardT(b.bank||'');_ch=true;}if(b.nameT===undefined){b.nameT=hardT(b.name||'');_ch=true;}});})();if(_ch)save();})();
+(function(){let _ch=false;(DB.parties.shippers||[]).forEach(function(s){const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(!p.scName){p.scName=hardT(s);_ch=true;}if(p.scAddr===undefined){p.scAddr=hardT(p.addr||'');_ch=true;}if(p.scContact===undefined){p.scContact=hardT(p.contactS||p.contact||'');_ch=true;}if(p.scEmail===undefined){p.scEmail=p.email||'';_ch=true;}});(DB.orders||[]).forEach(function(o){if(!o.currency){o.currency='CNY 人民币';_ch=true;}});/* v3.10.13h 银行账户繁体预填: bankT/nameT 缺失时用开户行/户名硬转繁体(销售合同专用,人工可在维护卡片改写覆盖) */(function(){const _bs=[DB.bankInfo].concat(DB.bankAccounts||[]).filter(Boolean);_bs.forEach(function(b){if(b.bankT===undefined){b.bankT=hardT(b.bank||'');_ch=true;}if(b.nameT===undefined){b.nameT=hardT(b.name||'');_ch=true;}});})();(DB.buyerParties||[]).forEach(function(s){if(!s)return;const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(p.deliveryAddr===undefined){p.deliveryAddr=(s.indexOf('深圳祥拓')===0)?'广东省东莞市厚街镇恒通路6号':(p.addr||'');_ch=true;}});if(_ch)save();})();
 /* 启动自愈：清掉历史遗留的孤儿数据（旧版删除未级联导致的"删了还在"残留） */
 (function(){try{const n=purgeOrphans();if(n){try{localStorage.setItem(LS_KEY,JSON.stringify(DB));}catch(e){}console.warn('[V3] 启动自愈：已清理孤儿数据 '+n+' 条');}}catch(e){}})();
 /* 商品库 = 大批量源数据(商品库数据.js, 不持久化) + 用户覆盖层(skuOverride, 持久化, 体积小)。
@@ -1850,7 +1850,7 @@ function renderDrafts(){
     <div class="field"><label><span style="color:#d33;font-weight:bold">*</span>销售交货日期(销售合同)</label><input type="date" value="${H.deliveryDate||''}" onchange="setHeader('${d.id}','deliveryDate',this.value)"></div>
     <div class="field"><label><span style="color:#d33;font-weight:bold">*</span>采购交货日期(采购合同)</label><input type="date" value="${H.pdeliveryDate||''}" onchange="setHeader('${d.id}','pdeliveryDate',this.value)"></div>
     <div class="field"><label>送货/入库日期(送货单/入库单,可空导出后补)</label><input type="date" value="${H.shipDate||''}" onchange="setHeader('${d.id}','shipDate',this.value)"></div>
-    <div class="field"><label>交货地点(采购/销售合同,默认=发货人档案地址)</label><input value="${H.deliveryPlace||((v=>{const m=String(v||'').replace(/[,，]?\s*\d+室/g,'').trim();return m;})((DB.parties.profiles&&DB.parties.profiles[H.shipper]||{}).addr||''))}" onchange="setHeader('${d.id}','deliveryPlace',this.value)" placeholder="如 广东省东莞市厚街镇恒通路6号3栋"></div>
+    <div class="field"><label>交货地点(采购/销售合同,默认=发货人档案地址)</label><input value="${H.deliveryPlace||((v=>{const m=String(v||'').replace(/[,，]?\s*\d+室/g,'').trim();return m;})((function(){const _p2=(DB.parties.profiles&&DB.parties.profiles[H.shipper])||{};return _p2.deliveryAddr||_p2.addr||'';})()))}" onchange="setHeader('${d.id}','deliveryPlace',this.value)" placeholder="如 广东省东莞市厚街镇恒通路6号3栋"></div>
     <div class="field" style="flex:1 1 100%"><label>销售合同 甲乙方 / 采购合同 甲乙方(自动引用)</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mut);padding:4px 8px;background:var(--panel2);border:1px dashed var(--line);border-radius:6px">
         <span>销售合同<b>甲方</b>=境外收货人 <b>${esc(H.consignee||'')}</b></span>
@@ -2534,10 +2534,10 @@ function buildData(doc){
   if(d.sum&&+d.sum.totalNW>0)adjustResidual(lines,+d.sum.totalNW,'nw');
   if(d.sum&&+d.sum.totalGW>0)adjustResidual(lines,+d.sum.totalGW,'gw');
   /* v3.10.13 销售合同繁体硬约束: partyB 注入繁体字段(档案「销售合同(繁)」sc* 优先, 否则原值hardT兜底)——Excel/HTML/Word 三链路乙方自动繁体；原 header/d.partyB 数据零改动 */
-  const _hdrOut=(function(){const _hh=d.header||{};const _b0=Object.assign({},_hh.partyB||{});const _bn=_b0.name||_hh.shipper||'';const _prof=partyProfile(_bn)||partyProfile(_hh.shipper||'')||{};_b0.nameT=_prof.scName||hardT(_bn);_b0.addrT=_prof.scAddr||hardT(_b0.addr||_prof.addr||'');_b0.contactT=_prof.scContact||hardT(_b0.contact||_prof.contact||'____________');_b0.email=_prof.scEmail||_b0.email||_prof.email||'';return Object.assign({},_hh,{partyB:_pbSafe(_pbTmp(_b0))});function _pbTmp(x){return x;}function _pbSafe(x){return x;}})();
+  const _hdrOut=(function(){const _hh=d.header||{};const _b0=Object.assign({},_hh.partyB||{});const _bn=_b0.name||_hh.shipper||'';const _prof=partyProfile(_bn)||partyProfile(_hh.shipper||'')||{};_b0.nameT=_prof.scName||hardT(_bn);_b0.addrT=_prof.scAddr||hardT(_b0.addr||_prof.addr||'');_b0.contactT=_prof.scContact||hardT(_b0.contact||_prof.contact||'____________');_b0.email=_prof.scEmail||_b0.email||_prof.email||'';_b0.daddr=_prof.deliveryAddr||'';return Object.assign({},_hh,{partyB:_pbSafe(_pbTmp(_b0))});function _pbTmp(x){return x;}function _pbSafe(x){return x;}})();
   return {header:_hdrOut,order:DB.orders.find(o=>o.id===d.ordId)||{},lines,contracts,qrows,shipperFan:fan(d.header.shipper||''),
     /* 交货地点兜底（2026-10-13 用户拍板）：表头未填时默认取发货人档案地址（井太兰=东莞厚街仓），表头可覆盖 */
-    deliveryPlace:(d.header&&d.header.deliveryPlace)||cleanDeliveryPlace(partyProfile((d.header&&d.header.shipper)||'').addr),
+    deliveryPlace:(d.header&&d.header.deliveryPlace)||cleanDeliveryPlace((function(){const _pp=partyProfile((d.header&&d.header.shipper)||'')||{};return _pp.deliveryAddr||_pp.addr||'';})()),   /* v3.10.13i 交货地址优先于注册地址 */
     /* 发票号（2026-10-13 用户定稿）：只认手填 invNo，不填=空值，系统不造值；日期取发票号中年月日补全年 */
     invNoF:String((d.header&&d.header.invNo)||'').trim(),
     invDateF:(parseInvNo((d.header&&d.header.invNo)||'')||{}).date||'',
@@ -3770,7 +3770,7 @@ function xlsContract(c,d,idx){
   rrow('乙方账户信息应与合同及所开发票信息相一致。若因乙方原因导致合同、发票等信息有误，付款时间做相应顺延，甲方不承担任何责任。');
   row('');
   row('三、交货时间、地点');
-  two('1.交货时间：'+(fmtDateCN(H.deliveryDate)||'____')+'前','2.交货地点：'+(H.deliveryPlace||cleanDeliveryPlace(partyProfile(H.shipper||'').addr)));
+  two('1.交货时间：'+(fmtDateCN(H.deliveryDate)||'____')+'前','2.交货地点：'+(H.deliveryPlace||cleanDeliveryPlace((function(){const _pp=partyProfile(H.shipper||'')||{};return _pp.deliveryAddr||_pp.addr||'';})())));
   lrow('运输及费用：由乙方承担。乙方负责陆运送货至指定地点，承担运输风险，包装需符合国家标准。');
   row('');
   row('四、验收及质保');
@@ -3812,7 +3812,7 @@ function xlsVoucher(type,c,d){
     putCell(R,r,0,'录单日期：'+((d.header&&d.header.shipDate)||'')); addMerge(MG,r,0,3);
     putCell(R,r,4,'送货单号\n采购单号'); putCell(R,r,5,(c._no||'')); addMerge(MG,r,5,6); r++;
     const _bp=Object.assign({},partyProfile(H.shipper||'')||{},(H.partyB||{})); /* v3.7.2 送货单显示井太兰收货对接人 */ two('客　　户：'+((H.partyB&&H.partyB.name)||H.shipper||''),'审　核：'+(PB.shr||'____________'));
-    two('送货地址：'+cleanDeliveryPlace((H.partyB&&H.partyB.addr)||''),'联 系 人：'+(_bp.contactS||_bp.contact||'____________'));
+    two('送货地址：'+cleanDeliveryPlace((H.partyB&&(H.partyB.daddr||H.partyB.addr))||''),'联 系 人：'+(_bp.contactS||_bp.contact||'____________'));   /* v3.10.13i 送货地址=国内交货地址优先 */
     two('手　机：'+(_bp.tel||'____________'),'电　话：'+(_bp.phone||'____________')); }
   ['序号','产品名称','具体型号','材质标准','单位','数量','备注'].forEach((h,i)=>putCell(R,r,i,h)); r++;
   c.items.forEach((l,i)=>{ [i+1,l.name,l.model,l.mat||'',l.unit||'个',l.qty,''].forEach((v,j)=>putCell(R,r,j,v)); r++; });
@@ -3994,7 +3994,7 @@ async function composeSetWorkbook(doc,prefix){
       const items=(c.items||[]).map(function(l){ var up=(l.taxPrice!==undefined&&l.taxPrice!=='')?(+l.taxPrice):decRound((+l.cost||0)*1.13,4); return {name:l.name,model:l.model,mat:l.mat||'',unit:l.unit||'个',qty:(+l.qty||0),up:(+up).toFixed(4),sub:(l.taxAmount!==undefined&&l.taxAmount!=='')?(+l.taxAmount).toFixed(2):decRound((+up)*(+l.qty||0),2).toFixed(2)}; });
       const pctx={no:c._no,aName:aName,bName:c.supplier,aAddr:aAddr,bAddr:PB.addr||'',cur:curTxt,
         deliveryDate:(typeof fmtDateCN==='function')?fmtDateCN(H.pdeliveryDate)||'':(H.pdeliveryDate||''),
-        deliveryPlace:H.deliveryPlace||cleanDeliveryPlace(partyProfile(H.shipper||'').addr),acctBank:PA.bank||'',acctNo:PA.no||'',
+        deliveryPlace:H.deliveryPlace||cleanDeliveryPlace((function(){const _pp=partyProfile(H.shipper||'')||{};return _pp.deliveryAddr||_pp.addr||'';})()),acctBank:PA.bank||'',acctNo:PA.no||'',
         signDate:((typeof fmtDateCN==='function')?fmtDateCN(H.signDate):(H.signDate||'')),       psignDate:((typeof fmtDateCN==='function')?fmtDateCN(H.pSignDate||H.signDate):(H.pSignDate||H.signDate||''))};
       await stampPurchaseSheet(ws,wbTpl.getWorksheet('合同'),items,pctx);
     }
@@ -4514,7 +4514,7 @@ function partyEditSave(t,di){
   if(nv!==old&&!confirm('名称将由「'+old+'」改为「'+nv+'」。\n地址/联系人/邮箱档案会同步迁移；已生成草单中的旧名称不会自动更新。确认修改？'))return;
   if(nv!==old){if(t==='buyer')updBuyer(di,nv);else updParty(t,di,nv);}
   if(t==='shipper'){updCode(di,'usci',gv('pe_usci'));updCode(di,'reg',gv('pe_reg'));}
-  if(t==='buyer'){setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13e 采购主体字段完善: 存入按名称键控的共享档案表, 与发货人同名即同一份档案 */
+  if(t==='buyer'){setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'deliveryAddr',gv('pe_daddr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13e 采购主体字段完善: 存入按名称键控的共享档案表, 与发货人同名即同一份档案 */
   else {setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
   partyEdit=null;renderSetBody();
 }
@@ -4722,10 +4722,10 @@ return `<tr><td>${esc(s)}</td><td>${esc(c.usci||'')}</td><td>${esc(c.reg||'')}</
       </div>
       <div class="cd">
         <div class="hd"><div class="bar" style="background:#7F77DD"></div><p class="ttl">采购主体</p><span class="cnt">${buyers.length} 个</span></div>
-        <table><tr><th style="width:16%">名称(采购合同「采购方」)</th><th style="width:18%">地址</th><th style="width:10%">联系人</th><th style="width:10%">联系人(简体)</th><th style="width:8%">手机</th><th style="width:9%">电话</th><th style="width:14%">邮箱</th><th style="width:15%">操作</th></tr><tbody>
+        <table><tr><th style="width:14%">名称(采购合同「采购方」)</th><th style="width:14%">地址(注册)</th><th style="width:16%">国内交货地址(仓库)</th><th style="width:10%">联系人</th><th style="width:10%">联系人(简体)</th><th style="width:8%">手机</th><th style="width:9%">电话</th><th style="width:14%">邮箱</th><th style="width:15%">操作</th></tr><tbody>
           ${buyers.map((s,i)=>{const di=DB.buyerParties.indexOf(s);const p=partyProfile(s);const ed=partyEdit&&partyEdit.t==='buyer'&&partyEdit.di===di;
-if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><button class="btn add" onclick="partyEditSave('buyer',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
-return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'—')}</td><td>${esc(p.contact||'—')}</td><td>${esc(p.contactS||'—')}</td><td>${esc(p.tel||'—')}</td><td>${esc(p.phone||'—')}</td><td>${esc(p.email||'—')}</td><td><button class="btn" onclick="partyEditOn('buyer',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该采购主体?'))delBuyer(${di})">删除</button></td></tr>`;}).join('')}
+if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_daddr" value="${esc(p.deliveryAddr||'')}" placeholder="国内交货地址(仓库)" style="min-width:150px"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><button class="btn add" onclick="partyEditSave('buyer',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
+return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'—')}</td><td>${esc(p.deliveryAddr||'—')}</td><td>${esc(p.contact||'—')}</td><td>${esc(p.contactS||'—')}</td><td>${esc(p.tel||'—')}</td><td>${esc(p.phone||'—')}</td><td>${esc(p.email||'—')}</td><td><button class="btn" onclick="partyEditOn('buyer',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该采购主体?'))delBuyer(${di})">删除</button></td></tr>`;}).join('')}
         </tbody></table>
         <div class="add"><input id="newBuyer" placeholder="+ 新增采购主体"><button class="btn add" onclick="addBuyer()">添加</button></div>
       </div>
