@@ -860,7 +860,7 @@ function hardT(s){return (s==null?'':String(s)).split('').map(function(ch){retur
 
 DB=load()||defaultDB();
 /* v3.10.13d 销售合同(繁)字段自动预填：每个发货人档案缺 sc* 时, 用其已维护的名称/地址/联系人/邮箱硬转繁体填入(井太兰/深圳祥拓等即刷即有) */
-(function(){let _ch=false;(DB.parties.shippers||[]).forEach(function(s){const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(!p.scName){p.scName=hardT(s);_ch=true;}if(p.scAddr===undefined){p.scAddr=hardT(p.addr||'');_ch=true;}if(p.scContact===undefined){p.scContact=hardT(p.contactS||p.contact||'');_ch=true;}if(p.scEmail===undefined){p.scEmail=p.email||'';_ch=true;}});(DB.orders||[]).forEach(function(o){if(!o.currency){o.currency='CNY 人民币';_ch=true;}});if(_ch)save();})();
+(function(){let _ch=false;(DB.parties.shippers||[]).forEach(function(s){const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(!p.scName){p.scName=hardT(s);_ch=true;}if(p.scAddr===undefined){p.scAddr=hardT(p.addr||'');_ch=true;}if(p.scContact===undefined){p.scContact=hardT(p.contactS||p.contact||'');_ch=true;}if(p.scEmail===undefined){p.scEmail=p.email||'';_ch=true;}});(DB.orders||[]).forEach(function(o){if(!o.currency){o.currency='CNY 人民币';_ch=true;}});/* v3.10.13h 银行账户繁体预填: bankT/nameT 缺失时用开户行/户名硬转繁体(销售合同专用,人工可在维护卡片改写覆盖) */(function(){const _bs=[DB.bankInfo].concat(DB.bankAccounts||[]).filter(Boolean);_bs.forEach(function(b){if(b.bankT===undefined){b.bankT=hardT(b.bank||'');_ch=true;}if(b.nameT===undefined){b.nameT=hardT(b.name||'');_ch=true;}});})();if(_ch)save();})();
 /* 启动自愈：清掉历史遗留的孤儿数据（旧版删除未级联导致的"删了还在"残留） */
 (function(){try{const n=purgeOrphans();if(n){try{localStorage.setItem(LS_KEY,JSON.stringify(DB));}catch(e){}console.warn('[V3] 启动自愈：已清理孤儿数据 '+n+' 条');}}catch(e){}})();
 /* 商品库 = 大批量源数据(商品库数据.js, 不持久化) + 用户覆盖层(skuOverride, 持久化, 体积小)。
@@ -2555,7 +2555,7 @@ function buildData(doc){
     boxCount:d.sum?+d.sum.boxCount:totalBoxCount(lines),
     contractCount:contracts.length,
     rawLines:d.rawLines||[],   /* v3.10.3 修复：主 return 一直漏传 rawLines → 物流申报要素模板守卫恒 false 静默跳过（2026-11-23 用户反馈"看不到"根因）；新增字段不动其他字段 */
-    bankInfo:acctFor(d.header.currency)||{},
+    bankInfo:(function(){const _bk=Object.assign({},acctFor(d.header.currency)||{});_bk.bankT=_bk.bankT||hardT(_bk.bank||'');_bk.nameT=_bk.nameT||hardT(_bk.name||'');return _bk;})(),   /* v3.10.13h 销售合同銀行資訊繁体(人工bankT/nameT优先,hardT兜底) */
     bankAccounts:DB.bankAccounts||[],
     signDateCN:fmtDateCN(d.header.signDate),
     psignDateCN:fmtDateCN(d.header.pSignDate||d.header.signDate), /* v3.8 采购合同签订日期独立字段,缺省跟随销售合同日期 */
@@ -2788,8 +2788,8 @@ function builtin(name,data){
     <p style="margin:2px 0">二、固定履約方式</p>
     <p style="margin:2px 0">1.付款方式：唯一方式為T/T電匯，所有貨款均支付至本合同約定的賣方銀行賬戶，否則視為未付款。</p>
     <p style="margin:2px 0">銀行資訊：</p>
-    <p style="margin:2px 0;padding-left:24px">開戶行：{{bankInfo.bank}}</p>
-    <p style="margin:2px 0;padding-left:24px">賬戶名稱：{{bankInfo.name}}</p>
+    <p style="margin:2px 0;padding-left:24px">開戶行：{{bankInfo.bankT}}</p>
+    <p style="margin:2px 0;padding-left:24px">賬戶名稱：{{bankInfo.nameT}}</p>
     <p style="margin:2px 0;padding-left:24px">銀行賬號：{{bankInfo.no}}</p>
     <p style="margin:2px 0">2.通知方式：所有書面通知均以郵件（合同約定郵箱）或加蓋公章掃描件為有效形式，發送即視為送達。</p>
     <h3 style="margin:10px 0 4px;font-size:14px">第五條 質量標準及爭議解決</h3>
@@ -3674,8 +3674,8 @@ function xlsSalesContract(d){
   full(' 二、固定履約方式');
   full('1.付款方式：唯一方式為T/T電匯，所有貨款均支付至本合同約定的賣方銀行賬戶，否則視為未付款。');
   full('銀行資訊：');
-  full('   開戶行：'+(bk.bank||''));
-  full('   賬戶名稱：'+(bk.name||''));
+  full('   開戶行：'+(bk.bankT||hardT(bk.bank||'')));   /* v3.10.13h 繁体硬约束 */
+  full('   賬戶名稱：'+(bk.nameT||hardT(bk.name||'')));
   full('   銀行賬號：'+(bk.no||''));
   full('2.通知方式：所有書面通知均以郵件（合同約定郵箱）或加蓋公章掃描件為有效形式，發送即視為送達。');
   sp();
@@ -4740,12 +4740,14 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
       </div>
       <div class="cd">
         <div class="hd"><div class="bar" style="background:#D85A30"></div><p class="ttl">银行账户</p><span class="cnt">${(DB.bankAccounts||[]).length} 个 · 归属+币种自动匹配</span></div>
-        <table><tr><th style="width:11%">币种</th><th style="width:10%">付款方式</th><th style="width:18%">开户行</th><th style="width:17%">户名</th><th style="width:14%">账号</th><th style="width:16%">归属(空=出口公司收款)</th><th style="width:14%">操作</th></tr><tbody>
+        <table><tr><th style="width:11%">币种</th><th style="width:10%">付款方式</th><th style="width:13%">开户行</th><th style="width:12%">户名</th><th style="width:12%">开户行(繁)</th><th style="width:11%">户名(繁)</th><th style="width:11%">账号</th><th style="width:16%">归属(空=出口公司收款)</th><th style="width:14%">操作</th></tr><tbody>
           ${(DB.bankAccounts||[]).map((b,i)=>`<tr>
             <td><input value="${esc(b.cur||'')}" placeholder="CNY 人民币" onchange="updBank(${i},'cur',this.value)"></td>
             <td><input value="${esc(b.pay||'T/T')}" onchange="updBank(${i},'pay',this.value)"></td>
             <td><input value="${esc(b.bank||'')}" placeholder="开户行" onchange="updBank(${i},'bank',this.value)"></td>
             <td><input value="${esc(b.name||'')}" placeholder="户名" onchange="updBank(${i},'name',this.value)"></td>
+            <td><input value="${esc(b.bankT||'')}" placeholder="繁体,销售合同用(自动)" onchange="updBank(${i},'bankT',this.value)"></td>
+            <td><input value="${esc(b.nameT||'')}" placeholder="繁体,销售合同用(自动)" onchange="updBank(${i},'nameT',this.value)"></td>
             <td><input value="${esc(b.no||'')}" placeholder="账号" onchange="updBank(${i},'no',this.value)"></td>
             <td><select onchange="updBank(${i},'owner',this.value)"><option value="">(出口公司收款)</option>${t1s.map(t=>`<option value="${esc(t)}" ${String(b.owner||'')===t?'selected':''}>${esc(t)}(采购收款)</option>`).join('')}</select></td>
             <td><button class="btn del" onclick="if(confirm('删除该账户?'))delBank(${i})">删除</button></td></tr>`).join('')}
