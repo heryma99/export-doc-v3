@@ -855,6 +855,8 @@ function purgeNow(){
   alert(n?('已清理 '+n+' 条孤儿数据（失去上游来源的订单/草单/单证）。'):'未发现孤儿数据，各层级已一致。');
 }
 DB=load()||defaultDB();
+/* v3.10.13d 销售合同(繁)字段自动预填：每个发货人档案缺 sc* 时, 用其已维护的名称/地址/联系人/邮箱硬转繁体填入(井太兰/深圳祥拓等即刷即有) */
+(function(){let _ch=false;(DB.parties.shippers||[]).forEach(function(s){const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(!p.scName){p.scName=hardT(s);_ch=true;}if(p.scAddr===undefined){p.scAddr=hardT(p.addr||'');_ch=true;}if(p.scContact===undefined){p.scContact=hardT(p.contactS||p.contact||'');_ch=true;}if(p.scEmail===undefined){p.scEmail=p.email||'';_ch=true;}});if(_ch)save();})();
 /* 启动自愈：清掉历史遗留的孤儿数据（旧版删除未级联导致的"删了还在"残留） */
 (function(){try{const n=purgeOrphans();if(n){try{localStorage.setItem(LS_KEY,JSON.stringify(DB));}catch(e){}console.warn('[V3] 启动自愈：已清理孤儿数据 '+n+' 条');}}catch(e){}})();
 /* 商品库 = 大批量源数据(商品库数据.js, 不持久化) + 用户覆盖层(skuOverride, 持久化, 体积小)。
@@ -2528,7 +2530,7 @@ function buildData(doc){
   if(d.sum&&+d.sum.totalNW>0)adjustResidual(lines,+d.sum.totalNW,'nw');
   if(d.sum&&+d.sum.totalGW>0)adjustResidual(lines,+d.sum.totalGW,'gw');
   /* v3.10.13 销售合同繁体硬约束: partyB 注入繁体字段(档案「销售合同(繁)」sc* 优先, 否则原值hardT兜底)——Excel/HTML/Word 三链路乙方自动繁体；原 header/d.partyB 数据零改动 */
-  const _hdrOut=(function(){const _hh=d.header||{};const _b0=Object.assign({},_hh.partyB||{});const _bn=_b0.name||_hh.shipper||'';const _prof=partyProfile(_bn)||partyProfile(_hh.shipper||'')||{};_b0.nameT=_prof.scName||hardT(_bn);_b0.addrT=_prof.scAddr||hardT(_b0.addr||_prof.addr||'');_b0.contactT=_prof.scContact||hardT(_b0.contact||_prof.contact||'____________');return Object.assign({},_hh,{partyB:_pbSafe(_pbTmp(_b0))});function _pbTmp(x){return x;}function _pbSafe(x){return x;}})();
+  const _hdrOut=(function(){const _hh=d.header||{};const _b0=Object.assign({},_hh.partyB||{});const _bn=_b0.name||_hh.shipper||'';const _prof=partyProfile(_bn)||partyProfile(_hh.shipper||'')||{};_b0.nameT=_prof.scName||hardT(_bn);_b0.addrT=_prof.scAddr||hardT(_b0.addr||_prof.addr||'');_b0.contactT=_prof.scContact||hardT(_b0.contact||_prof.contact||'____________');_b0.email=_prof.scEmail||_b0.email||_prof.email||'';return Object.assign({},_hh,{partyB:_pbSafe(_pbTmp(_b0))});function _pbTmp(x){return x;}function _pbSafe(x){return x;}})();
   return {header:_hdrOut,order:DB.orders.find(o=>o.id===d.ordId)||{},lines,contracts,qrows,shipperFan:fan(d.header.shipper||''),
     /* 交货地点兜底（2026-10-13 用户拍板）：表头未填时默认取发货人档案地址（井太兰=东莞厚街仓），表头可覆盖 */
     deliveryPlace:(d.header&&d.header.deliveryPlace)||cleanDeliveryPlace(partyProfile((d.header&&d.header.shipper)||'').addr),
@@ -4563,6 +4565,7 @@ function saveScInfo(di){
   setPartyProfile(s,'scName',hardT(gv('scI_'+di+'_name')));
   setPartyProfile(s,'scAddr',hardT(gv('scI_'+di+'_addr')));
   setPartyProfile(s,'scContact',hardT(gv('scI_'+di+'_contact')));
+  setPartyProfile(s,'scEmail',gv('scI_'+di+'_email'));
   renderSetBody();
 }
 /* v2.18：行内自动保存的右下角反馈（"✓ 已保存"闪现 1.4s）—— 主体维护无保存按钮，靠它确认修改已生效 */
@@ -4708,6 +4711,7 @@ return `<tr><td>${esc(s)}</td><td>${esc(c.usci||'')}</td><td>${esc(c.reg||'')}</
               <label style="font-size:11px;color:#557d68">公司全稱（繁體）<br><input id="scI_${di}_name" value="${esc(p.scName||'')}" placeholder="井太蘭（東莞）貿易有限公司" style="width:240px"></label>
               <label style="font-size:11px;color:#557d68">公司地址（繁體）<br><input id="scI_${di}_addr" value="${esc(p.scAddr||'')}" placeholder="廣東省東莞市厚街鎮××倉" style="width:230px"></label>
               <label style="font-size:11px;color:#557d68">聯絡人（繁體）<br><input id="scI_${di}_contact" value="${esc(p.scContact||'')}" placeholder="馬金火" style="width:120px"></label>
+              <label style="font-size:11px;color:#557d68">郵箱<br><input id="scI_${di}_email" value="${esc(p.scEmail||'')}" placeholder="原样填写, 不转换" style="width:170px"></label>
               <button class="btn add" onclick="saveScInfo(${di})" style="margin-bottom:2px">保存</button>
             </div>
             <div style="font-size:11px;color:#8a93a3;margin-top:4px">录入简体保存时自动硬转繁体（OpenCC 全量单字表 2743 字对）；不填则销售合同生成时自动把现有简体字段硬转繁体。仅销售合同引用，送货单/采购合同不受影响</div>
