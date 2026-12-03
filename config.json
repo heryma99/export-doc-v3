@@ -1,6 +1,6 @@
 {
   "_v": "export-doc-v3-config",
-  "_at": "2026-12-03T09:17:13.878Z",
+  "_at": "2026-12-03T09:38:32.156Z",
   "parties": {
     "shippers": [
       "井太兰(东莞)贸易有限公司",
@@ -36,7 +36,8 @@
         "scName": "井太蘭(東莞)貿易有限公司",
         "scAddr": "廣東省東莞市厚街鎮恆通路6號3栋601室",
         "scContact": "曾麗嫺",
-        "scEmail": "zlx@jtl-trade.com"
+        "scEmail": "zlx@jtl-trade.com",
+        "deliveryAddr": "广东省东莞市厚街镇恒通路6号3栋"
       },
       "Leading Trade One Limited": {
         "addr": "FLAT/RM 1911 LEE GARDEN ONE 33 HYSAN AVENUE CAUSEWAY BAY，HONGKONG",
@@ -65,7 +66,8 @@
         "scName": "深圳祥拓國際貿易有限公司",
         "scAddr": "深圳市南山區粵海街道科技園社區科苑路6號科技園工業大廈E658",
         "scContact": "馬金火",
-        "scEmail": "business@xiangtuotrade.com"
+        "scEmail": "business@xiangtuotrade.com",
+        "deliveryAddr": "广东省东莞市厚街镇恒通路6号3栋"
       }
     }
   },
