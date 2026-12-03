@@ -2561,7 +2561,7 @@ function buildData(doc){
     psignDateCN:fmtDateCN(d.header.pSignDate||d.header.signDate), /* v3.8 采购合同签订日期独立字段,缺省跟随销售合同日期 */
     deliveryDateCN:fmtDateCN(d.header.deliveryDate),
     pdeliveryDateCN:fmtDateCN(d.header.pdeliveryDate),
-    destCn:cnCountry((d.header&&d.header.destCountry)||''),
+    destCn:cnCountry((d.header&&d.header.destCountry)||''),destCnT:hardT(cnCountry((d.header&&d.header.destCountry)||'')),   /* v3.10.13j 销售合同繁体 */
     arrivalCn:cnCountry((d.header&&d.header.arrivalCountry)||(d.header&&d.header.destCountry)||'')};
 }
 /* 模板引擎（递归计数，正确处理嵌套 each + 注入 _i 序号） */
@@ -2776,7 +2776,7 @@ function builtin(name,data){
     <h3 style="margin:10px 0 4px;font-size:14px">第三條 物流及運輸</h3>
     <p style="margin:2px 0">1.運輸方式：☑ ${_tm}</p>
     <p style="margin:2px 0">2.物流資訊：</p>
-    <p style="margin:2px 0;padding-left:24px">2.1最終目的港/收貨地：{{destCn}}</p>
+    <p style="margin:2px 0;padding-left:24px">2.1最終目的港/收貨地：{{destCnT}}</p>
     <p style="margin:2px 0;padding-left:24px">2.2交貨時間：{{deliveryDateCN}}前，賣方需及時通知買方運輸工具資訊（如航班號/船名/車號）。</p>
     <p style="margin:2px 0">3.運輸風險轉移</p>
     <p style="margin:2px 0">按{{header.tradeTerm}}價格術語約定，貨物在交貨地交給承運人後，風險即由賣方轉移至買方。</p>
@@ -3617,7 +3617,7 @@ function xlsSalesContract(d){
   const _cc=String(H.currency||'CNY 人民币');
   const cur=((_cc.split(' ')[0]||'CNY').toUpperCase());
   const curDisp=((_cc.split(' ')[1]||'人民币').replace(/人民币/g,'人民幣').replace(/欧元/g,'歐元'))+'（'+cur+'）';
-  const destCn=cnCountry(H.destCountry)||'';
+  const destCn=hardT(cnCountry(H.destCountry)||'');   /* v3.10.13j 繁体 */
   const delivery=fmtDateCN(H.deliveryDate)||'';
   const bk=acctFor(H.currency)||{};
   const gRows=[];                       /* 货品表行(表头+数据+總计) → 边框+数字右对齐 */
