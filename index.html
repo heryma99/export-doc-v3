@@ -860,7 +860,7 @@ function hardT(s){return (s==null?'':String(s)).split('').map(function(ch){retur
 
 DB=load()||defaultDB();
 /* v3.10.13d 销售合同(繁)字段自动预填：每个发货人档案缺 sc* 时, 用其已维护的名称/地址/联系人/邮箱硬转繁体填入(井太兰/深圳祥拓等即刷即有) */
-(function(){let _ch=false;(DB.parties.shippers||[]).forEach(function(s){const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(!p.scName){p.scName=hardT(s);_ch=true;}if(p.scAddr===undefined){p.scAddr=hardT(p.addr||'');_ch=true;}if(p.scContact===undefined){p.scContact=hardT(p.contactS||p.contact||'');_ch=true;}if(p.scEmail===undefined){p.scEmail=p.email||'';_ch=true;}});if(_ch)save();})();
+(function(){let _ch=false;(DB.parties.shippers||[]).forEach(function(s){const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(!p.scName){p.scName=hardT(s);_ch=true;}if(p.scAddr===undefined){p.scAddr=hardT(p.addr||'');_ch=true;}if(p.scContact===undefined){p.scContact=hardT(p.contactS||p.contact||'');_ch=true;}if(p.scEmail===undefined){p.scEmail=p.email||'';_ch=true;}});(DB.orders||[]).forEach(function(o){if(!o.currency){o.currency='CNY 人民币';_ch=true;}});if(_ch)save();})();
 /* 启动自愈：清掉历史遗留的孤儿数据（旧版删除未级联导致的"删了还在"残留） */
 (function(){try{const n=purgeOrphans();if(n){try{localStorage.setItem(LS_KEY,JSON.stringify(DB));}catch(e){}console.warn('[V3] 启动自愈：已清理孤儿数据 '+n+' 条');}}catch(e){}})();
 /* 商品库 = 大批量源数据(商品库数据.js, 不持久化) + 用户覆盖层(skuOverride, 持久化, 体积小)。
@@ -1625,7 +1625,7 @@ function genOrder(recId){
     return;
   }
   /* 订单不再快照明细（引用 recId），重量/明细唯一事实源=解析记录 */
-  const ord={id:uid('O'),recId,destCountry:'',currency:'',tradeCountry:'中国香港',arrivalCountry:'',originCountry:'中国',transMode:'2 水路运输',tradeMode:'0110 一般贸易',tradeTerm:'FOB',consignee:'',no:rec.items[0]?.no||''};
+  const ord={id:uid('O'),recId,destCountry:'',currency:'CNY 人民币',tradeCountry:'中国香港',arrivalCountry:'',originCountry:'中国',transMode:'2 水路运输',tradeMode:'0110 一般贸易',tradeTerm:'FOB',consignee:'',no:rec.items[0]?.no||''};
   DB.orders.push(ord);DB.sel.ord=ord.id;save();renderOrders();
 }
 /* v2.38 重复订单清理：同记录保留一张（优先红线已填者，否则最早一张），其余连同其名下草单一并删除（confirm 确认，不自动删） */
