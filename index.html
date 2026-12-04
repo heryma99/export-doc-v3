@@ -2585,7 +2585,7 @@ function buildData(doc){
     /* 乙方信息/账户按规则自动引用：乙方=一级供应商档案, 账户=该供应商绑定的账户(owner 匹配) */
     const _pb=tier1Profile(s),_pa=acctFor((d.header&&d.header.currency)||'',s);
     return {supplier:s,items,qitems:qrows.filter(q=>q.sup===s),_no:((d.header&&d.header.no)||'')+'-'+(ci+1),rkNo:((d.header&&d.header.no)||'')+'-'+(ci+1)+'-RK',qtyTotal:decRound(items.reduce((a,l)=>a+(+l.qty||0),0),0),taxTotal:decRound(items.reduce((a,l)=>a+(+l.taxAmount||0),0),2).toFixed(2),amount:decRound(items.reduce((a,l)=>a+(+l.cost)*(+l.qty),0),2).toFixed(2),count:items.length,
-      purchaseB:{addr:_pb.addr||'',contact:_pb.contact||'',email:_pb.email||'',tel:_pb.tel||'',phone:_pb.phone||'',shr:_pb.shr||'',shrF:_pb.shr||'____________',phoneF:_pb.phone||'____________'},buyerPB:(function(){const _hb=Object.assign({},partyProfile(H.shipper||'')||{},(H.partyB||{}));return {contact:(_hb.contactS||_hb.contact||'____________'),tel:_hb.tel||'____________',phone:_hb.phone||'____________'};})(), /* v3.7.2 井太兰收货对接人: 简体联系人contactS优先(送货单简体),回退繁体contact;v3.8.4 */purchaseAcct:{bank:_pa.bank||'',no:_pa.no||'',name:_pa.name||''}};});
+      purchaseB:{addr:_pb.addr||'',contact:_pb.contact||'',email:_pb.email||'',tel:_pb.tel||'',phone:_pb.phone||'',shr:_pb.shr||'',shrF:_pb.shr||'____________',phoneF:_pb.phone||'____________'},buyerPB:(function(){const _pp=partyProfile(H.shipper||'')||{};const _hb=Object.assign({},_pp,(H.partyB||{}));return {contact:(_hb.contactS||_hb.contact||'____________'),tel:_pp.tel||_hb.tel||'____________',phone:_pp.phone||_hb.phone||'____________'};})()   /* v3.10.14k tel/phone 档案优先 */, /* v3.7.2 井太兰收货对接人: 简体联系人contactS优先(送货单简体),回退繁体contact;v3.8.4 */purchaseAcct:{bank:_pa.bank||'',no:_pa.no||'',name:_pa.name||''}};});
   /* 合计对齐（2026-10-15 定稿）：mergeLines 自带按箱分摊已保证 Σ明细行=权威合计（真实三票复现验证），
      此处仅做分级尾差对齐（adjustResidual 自带保护：差额超过每行1分即拒绝涂改，不会掩盖真实错误）。
      此前在此处按残缺 boxSeq 重分摊的做法已撤销——它会覆盖 mergeLines 的正确行值并产生 NaN。 */
@@ -3877,7 +3877,8 @@ function xlsVoucher(type,c,d){
   else{ /* 对齐供应商原版(2026-10-13)：标签格两行堆叠+数值独立相邻格（原版 E3/F3:G3 结构） */
     putCell(R,r,0,'录单日期：'+((d.header&&d.header.shipDate)||'')); addMerge(MG,r,0,3);
     putCell(R,r,4,'送货单号\n采购单号'); putCell(R,r,5,(c._no||'')); addMerge(MG,r,5,6); r++;
-    const _bp=Object.assign({},partyProfile(H.shipper||'')||{},(H.partyB||{})); /* v3.7.2 送货单显示井太兰收货对接人 */ two('客　　户：'+((H.partyB&&H.partyB.name)||H.shipper||''),'审　核：'+(PB.shr||'____________'));
+    const _pp0=partyProfile(H.shipper||'')||{};
+    const _bp=Object.assign({},_pp0,(H.partyB||{}),{tel:_pp0.tel||((H.partyB||{}).tel||''),phone:_pp0.phone||((H.partyB||{}).phone||'')}); /* v3.7.2 送货单显示井太兰收货对接人; v3.10.14k 手机/电话实时读档案(档案优先快照兜底,修改档案后旧草单快照盖住新号码) */ two('客　　户：'+((H.partyB&&H.partyB.name)||H.shipper||''),'审　核：'+(PB.shr||'____________'));
     two('送货地址：'+cleanDeliveryPlace((H.partyB&&(H.partyB.daddr||H.partyB.addr))||''),'联 系 人：'+(_bp.contactS||_bp.contact||'____________'));   /* v3.10.13i 送货地址=国内交货地址优先 */
     two('手　机：'+(_bp.tel||'____________'),'电　话：'+(_bp.phone||'____________')); }
   ['序号','产品名称','具体型号','材质标准','单位','数量','备注'].forEach((h,i)=>putCell(R,r,i,h)); r++;
