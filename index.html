@@ -883,6 +883,15 @@ function getSku(s){
   let base=pool.find(x=>x&&eq(x.sku,key));
   let byStyle=false;
   if(!base){ base=pool.find(x=>x&&x.style&&eq(x.style,key)); byStyle=!!base; }
+  if(!base){
+    /* v3.10.14f 前缀兜底: 草单SKU是商品库SKU前缀(连衣裙/鞋类同款多尾码), 候选单位与品名全部一致才采用(防歧义) */
+    const cands=pool.filter(function(x){return x&&x.sku&&String(x.sku).toUpperCase().indexOf(String(key).toUpperCase())===0&&String(x.sku).length>key.length;});
+    if(cands.length){
+      const us=[...new Set(cands.map(function(x){return String(x.unit||'').trim();}))];
+      const cs=[...new Set(cands.map(function(x){return String(x.cn||'').trim();}))];
+      if(us.length===1&&us[0]!==''&&cs.length===1&&cs[0]!==''){ base=Object.assign({},cands[0]); byStyle=true; }
+    }
+  }
   const ov=DB.skuOverride&&DB.skuOverride[key];
   if(!base&&!ov) return undefined;
   return Object.assign({},base,ov,byStyle?{_byStyle:true}:{});
@@ -2527,7 +2536,7 @@ function buildData(doc){
      purTax=不含税采购价×1.13（含税采购报价，与采购合同 taxPrice 同式）；sales=decl（售价公式价 noTax/(1-毛利)，即申报价）。
      nameF/matF/unitF=繁体显示字段（井太兰销售报价单样本为繁体列，走 FAN_MAP）。 */
   const qrows=(d.rawLines&&d.rawLines.length?d.rawLines:[]).map(l=>{const _sup=consolidatedSupplier(l.supplier||'');
-    return {name:l.name||'',model:l.sku||l.style||'',mat:l.mat||'',unit:l.unit||'个',qty:+l.qty||0,
+    return {name:l.name||'',model:l.sku||l.style||'',mat:l.mat||'',unit:(function(){if(l.unit)return l.unit;const _fk=String(l.sku||l.style||'').split(/[,，;；]/)[0].trim();if(_fk){const si=getSku(_fk);if(si&&si.unit)return si.unit;}return '个';})(),qty:+l.qty||0,
       purTax:decRound((+l.cost||0)*1.13,4).toFixed(4),sales:(+l.decl||0),sup:_sup,
       nameF:fan(l.name||''),matF:fan(l.mat||''),unitF:fan(l.unit||'个')};});
   /* 采购合同按一级供应商(归集后签约主体)分组；items 保留二级原工厂供对账 */
@@ -3426,7 +3435,8 @@ function xlsCur(d){
   /* 标题：16号、加粗、居中 */
   const t=ws['A1'];
   if(t){t.s=t.s||{};t.s.font={sz:16,bold:true,name:'宋体'};t.s.alignment={vertical:'center',horizontal:'center',wrapText:true};}
-  ws['!rows']=ws['!rows']||[]; ws['!rows'][0]={hpt:30}; /* 标题行高 30(用户确认两档制: 单据档 16号/行高30) */
+  ws['!rows']=ws['!rows']||[];   ws['!rows'][0]={hpt:30}; /* 标题行高 30(用户确认两档制: 单据档 16号/行高30) */
+  hardSheetCells(ws,jianAll);   /* v3.10.14f 导出关卡: 报关草单必须简体 */
   return ws;
 }
 /* 发票 / 装箱单 / 销售合同：标准表格（按用户三份模板1:1还原：7列A-G，海关INVOICE列数A-G，PACKING含合并G:H，客户发票+RMB/USD账户区） */
@@ -3496,6 +3506,7 @@ function xlsTable(type,d){
     acctB('账号：', usd.no);
     const wsInv=xwsFrom(R,MG,[{wch:14},{wch:16},{wch:13},{wch:10},{wch:6},{wch:18},{wch:16}],{noBorderRows:noB,lrRows:lrR});
     wsInv['!rows']=wsInv['!rows']||[]; wsInv['!rows'][1]={hpt:30}; /* 标题行(R2)行高 30 */
+    hardSheetCells(wsInv,jianAll);   /* v3.10.14f 导出关卡: Invoice发票必须简体 */
     return wsInv;
   }
 
@@ -3559,6 +3570,7 @@ function xlsTable(type,d){
     noB.push(r); r++;
     const wsPL=xwsFrom(R,MG,[{wch:12},{wch:11},{wch:13},{wch:9},{wch:6},{wch:7},{wch:18},{wch:13}],{noBorderRows:noB,lrRows:lrR});
     wsPL['!rows']=wsPL['!rows']||[]; wsPL['!rows'][0]={hpt:30}; /* 标题行(R1)行高 30 */
+    hardSheetCells(wsPL,jianAll);   /* v3.10.14f 导出关卡: Packing List必须简体 */
     return wsPL;
   }
 
@@ -3835,6 +3847,7 @@ function xlsVoucher(type,c,d){
   const _ws=xwsFrom(R,MG,[{wch:6},{wch:16},{wch:22},{wch:14},{wch:8},{wch:10},{wch:10}]); /* v3.7 列宽压缩防打印超A4 */
   _ws['!margins']={left:0.39,right:0.39,top:0.55,bottom:0.55,header:0.3,footer:0.3}; /* v3.7.1 自定义页边距(左右1cm): SheetJS写盘每列+0.83内边距抵消了压列宽,实测179.6mm>默认边距174.4mm; 缩边距后可打印190mm,单页放得下 */
   autoHeightsSheetJS(_ws);
+  hardSheetCells(_ws,jianAll);   /* v3.10.14f 导出关卡: 送货单/入库单必须简体 */
   return _ws;
 }
 /* 报价单 xlsx 构建（2026-10-12 v2.25）：供应商版简体/销售版繁体，逐 SKU 一行 */
@@ -3846,7 +3859,9 @@ function xlsQuoteSupplier(c,d){
   (c.qitems||[]).forEach((q,i)=>{ [i+1,q.name,q.model,q.mat,q.unit,q.qty,q.purTax].forEach((v,j)=>putCell(R,r,j,v)); r++; });
   row('报价单位：人民币元（含 13% 增值税）　　报价方：'+(c.supplier||''));
   const _ws=xwsFrom(R,MG,[{wch:6},{wch:16},{wch:22},{wch:14},{wch:8},{wch:10},{wch:12}]);
-  autoHeightsSheetJS(_ws); return _ws;
+  autoHeightsSheetJS(_ws);
+  hardSheetCells(_ws,jianAll);   /* v3.10.14f 导出关卡: 供应商报价单必须简体 */
+  return _ws;
 }
 /* 询价单（2026-10-14 v2.27）：逐SKU繁体，單價留空由報價方填寫，樣本1:1 */
 function xlsInquiry(c,d){
@@ -3973,6 +3988,7 @@ function xlsLogiDecl(d){
   ws['!rows']=ws['!rows']||[];
   ws['!rows'][0]={hpt:30}; ws['!rows'][6]={hpt:25}; ws['!rows'][7]={hpt:20}; ws['!rows'][8]={hpt:12};
   for(let i=0;i<N;i++) ws['!rows'][9+i]={hpt:36};
+  hardSheetCells(ws,jianAll);   /* v3.10.14f 导出关卡: 物流申报要素必须简体 */
   return ws;
 }
 /* ========== 整套 Excel 合成（2026-09-04 v2）：采购合同并入同一工作簿的一个 sheet ==========
