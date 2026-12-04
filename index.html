@@ -2559,7 +2559,7 @@ function buildData(doc){
        此前用全精度 decl 乘（72.18971×17→1227.23），海关按 4 位单价算（72.1897×17→1227.22），差 1 分 */
     const _upC=decRound(+l.decl,4),_up4=decRound(decl2cur(l.decl),4);
     const _amt=decRound(_upC*(+l.qty),2);
-    return {...l,spec,en:l.en||'',unit:(function(){if(l.unit)return l.unit;const _fk=String(l.sku||l.style||'').split(/[,，;；]/)[0].trim();if(_fk){const si=getSku(_fk);if(si&&si.unit)return si.unit;}return l.unit||'';})(),   /* v3.10.14m lines 单位接入商品库解析(14f只修了qrows,PL/Invoice/采购合同lines漏接致连衣裙显示个) */
+    return {...l,spec,en:l.en||'',unit:(function(){const _fk=String(l.sku||l.style||'').split(/[,，;；]/)[0].trim();if(_fk){const si=getSku(_fk);if(si&&si.unit)return si.unit;}return l.unit||'';})(),   /* v3.10.14n 商品库优先(导入层unit已兜底固化个,须先查库再回落) */   /* v3.10.14m lines 单位接入商品库解析(14f只修了qrows,PL/Invoice/采购合同lines漏接致连衣裙显示个) */
       /* 境内货源地/产地：导出层此前只在 safeRender 预览克隆里计算, buildData 返回行从未带 _origin → Excel N 列恒空(旧草单尤甚);
          此处补齐: 存储有值(非空)优先, 空/缺失则按供应商实时重算(归集到一级→读 tier1Profiles.originCode), 保证 Excel 与预览一致 */
       _origin:(l._origin!==undefined&&l._origin!=='')?l._origin:originCodeOf(l.supplier||''),
