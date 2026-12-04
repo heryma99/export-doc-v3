@@ -4564,9 +4564,14 @@ function delBuyer(i){if(DB.buyerParties&&DB.buyerParties.length>1){const v=DB.bu
 /* 统一社会信用代码 / 海关注册编码 */
 function updCode(i,f,v){const s=DB.parties.shippers[i];if(!s)return;if(!DB.parties.codes)DB.parties.codes={};if(!DB.parties.codes[s])DB.parties.codes[s]={};DB.parties.codes[s][f]=v;save();savedTip();}
 /* 银行账户列表维护(多账户按币种)：updBank(i,k,v) 行内修改; addBank/delBank */
-function updBank(i,k,v){if(!DB.bankAccounts)DB.bankAccounts=[];if(i<0){i=DB.bankAccounts.length;}if(!DB.bankAccounts[i])DB.bankAccounts[i]={cur:'',pay:'',account:'',bank:'',name:'',no:''};DB.bankAccounts[i][k]=v;save();}
-function addBank(){if(!DB.bankAccounts)DB.bankAccounts=[];DB.bankAccounts.push({cur:'CNY 人民币',pay:'T/T',account:'',bank:'',name:'',no:''});save();renderSetBody();}
-function delBank(i){if(DB.bankAccounts&&DB.bankAccounts.length>1){DB.bankAccounts.splice(i,1);}else{DB.bankAccounts=[];}save();renderSetBody();}
+function updBank(i,k,v){if(!DB.bankAccounts)DB.bankAccounts=[];if(i<0){i=DB.bankAccounts.length;}if(!DB.bankAccounts[i])DB.bankAccounts[i]={cur:'',pay:'',account:'',bank:'',name:'',no:''};DB.bankAccounts[i][k]=v;} /* v3.10.14g 编辑态仅写内存,保存时统一落盘+置脏 */
+function addBank(){if(!DB.bankAccounts)DB.bankAccounts=[];DB.bankAccounts.push({cur:'CNY 人民币',pay:'T/T',account:'',bank:'',name:'',no:'',bankT:'',nameT:'',owner:''});renderSetBody();}
+function delBank(i){if(DB.bankAccounts&&DB.bankAccounts.length>1){DB.bankAccounts.splice(i,1);}else{DB.bankAccounts=[];}renderSetBody();}
+/* v3.10.14g 银行账户两态编辑: 查看态只读防误触; 编辑态改动仅内存, 保存落盘+置脏(_bankDirty), 取消恢复快照; 云端拉取遇脏跳过覆盖 */
+let bankEdit=false,bankEditSnap=null;
+function bankEditOn(){bankEditSnap=JSON.stringify({bi:DB.bankInfo||null,ba:DB.bankAccounts||[]});bankEdit=true;renderSetBody();}
+function bankEditCancel(){try{const _s=JSON.parse(bankEditSnap||'{}');if('bi' in _s)DB.bankInfo=_s.bi;if('ba' in _s)DB.bankAccounts=_s.ba;}catch(e){}bankEdit=false;bankEditSnap=null;renderSetBody();}
+function bankEditSave(){DB._bankDirty=true;bankEdit=false;bankEditSnap=null;save();renderSetBody();try{savedTip();}catch(e){}}
 /* 按合同币种取收款账户：币种代码匹配优先(如 USD 美元→USD 户)，无则人民币户，再则第一个，兜底 bankInfo。
    owner 过滤：owner 为空/等于 name 参数的账户(客户发票/销售合同=出口公司收款) */
 function acctFor(cur,owner){
@@ -4646,6 +4651,7 @@ function buildSharedConfig(){
 function expSharedConfig(){
   const data=buildSharedConfig();
   _dl(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'export-doc-v3_config.json');
+  DB._bankDirty=false;save();updCloudBadge(); /* v3.10.14g 导出即视为已交付发布, 清脏恢复同步 */
 }
 /* GitHub 发布凭证(受限PAT，仅本仓库 contents 写)：保存到本浏览器 */
 function saveGhTokenVal(v){const t=(v==null?'':String(v)).trim();if(t)localStorage.setItem('v3.ghToken',t);else localStorage.removeItem('v3.ghToken');alert(t?'✅ 已保存发布凭证(仅存本浏览器)':'已清除发布凭证');updCloudBadge();}
@@ -4675,7 +4681,7 @@ function publishConfig(){
         throw new Error('HTTP '+r.status+' '+m);
       });
     })
-    .then(()=>{alert('✅ 已发布到云端（'+cfg._at.slice(0,16)+'）。全公司人员下次打开/刷新系统即自动同步。');updCloudBadge();})
+    .then(()=>{DB._bankDirty=false;save();alert('✅ 已发布到云端（'+cfg._at.slice(0,16)+'）。全公司人员下次打开/刷新系统即自动同步。');updCloudBadge();renderSetBody();})
     .catch(e=>alert('发布失败：'+e.message));
 
 }
@@ -4772,21 +4778,21 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
         <div class="add"><input id="newParty_consignee" placeholder="+ 新增境外收货人"><button class="btn add" onclick="addParty('consignee')">添加</button></div>
       </div>
       <div class="cd">
-        <div class="hd"><div class="bar" style="background:#D85A30"></div><p class="ttl">银行账户</p><span class="cnt">${(DB.bankAccounts||[]).length} 个 · 归属+币种自动匹配</span></div>
+        <div class="hd"><div class="bar" style="background:#D85A30"></div><p class="ttl">银行账户</p><span class="cnt">${(DB.bankAccounts||[]).length} 个 · 归属+币种自动匹配${bankEdit?' · 编辑中(未保存)':''}</span>${bankEdit?'<button class="btn add" onclick="bankEditSave()">保存</button> <button class="btn" onclick="bankEditCancel()">取消</button>':'<button class="btn" onclick="bankEditOn()">编辑</button>'}</div>
         <table><tr><th style="width:11%">币种</th><th style="width:10%">付款方式</th><th style="width:13%">开户行</th><th style="width:12%">户名</th><th style="width:12%">开户行(繁)</th><th style="width:11%">户名(繁)</th><th style="width:11%">账号</th><th style="width:16%">归属(空=出口公司收款)</th><th style="width:14%">操作</th></tr><tbody>
           ${(DB.bankAccounts||[]).map((b,i)=>`<tr>
-            <td><input value="${esc(b.cur||'')}" placeholder="CNY 人民币" onchange="updBank(${i},'cur',this.value)"></td>
-            <td><input value="${esc(b.pay||'T/T')}" onchange="updBank(${i},'pay',this.value)"></td>
-            <td><input value="${esc(b.bank||'')}" placeholder="开户行" onchange="updBank(${i},'bank',this.value)"></td>
-            <td><input value="${esc(b.name||'')}" placeholder="户名" onchange="updBank(${i},'name',this.value)"></td>
-            <td><input value="${esc(b.bankT||'')}" placeholder="繁体,销售合同用(自动)" onchange="updBank(${i},'bankT',this.value)"></td>
-            <td><input value="${esc(b.nameT||'')}" placeholder="繁体,销售合同用(自动)" onchange="updBank(${i},'nameT',this.value)"></td>
-            <td><input value="${esc(b.no||'')}" placeholder="账号" onchange="updBank(${i},'no',this.value)"></td>
-            <td><select onchange="updBank(${i},'owner',this.value)"><option value="">(出口公司收款)</option>${t1s.map(t=>`<option value="${esc(t)}" ${String(b.owner||'')===t?'selected':''}>${esc(t)}(采购收款)</option>`).join('')}</select></td>
-            <td><button class="btn del" onclick="if(confirm('删除该账户?'))delBank(${i})">删除</button></td></tr>`).join('')}
+            <td><input value="${esc(b.cur||'')}" placeholder="CNY 人民币" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'cur',this.value)"></td>
+            <td><input value="${esc(b.pay||'T/T')}" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'pay',this.value)"></td>
+            <td><input value="${esc(b.bank||'')}" placeholder="开户行" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'bank',this.value)"></td>
+            <td><input value="${esc(b.name||'')}" placeholder="户名" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'name',this.value)"></td>
+            <td><input value="${esc(b.bankT||'')}" placeholder="繁体,销售合同用(自动)" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'bankT',this.value)"></td>
+            <td><input value="${esc(b.nameT||'')}" placeholder="繁体,销售合同用(自动)" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'nameT',this.value)"></td>
+            <td><input value="${esc(b.no||'')}" placeholder="账号" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'no',this.value)"></td>
+            <td><select ${bankEdit?'':'disabled'} onchange="if(bankEdit)updBank(${i},'owner',this.value)"><option value="">(出口公司收款)</option>${t1s.map(t=>`<option value="${esc(t)}" ${String(b.owner||'')===t?'selected':''}>${esc(t)}(采购收款)</option>`).join('')}</select></td>
+            <td><button class="btn del" ${bankEdit?'':'style="visibility:hidden"'} onclick="if(bankEdit&&confirm('删除该账户?'))delBank(${i})">删除</button></td></tr>`).join('')}
           ${!(DB.bankAccounts||[]).length?`<tr><td colspan="7" class="muted" style="text-align:center">暂无账户，点下方「+ 添加账户」</td></tr>`:''}
         </tbody></table>
-        <div class="add"><button class="btn add" onclick="addBank()">+ 添加账户</button><span class="hint" style="border:0;padding:0 10px">归属留空=出口公司收款(客户发票/销售合同,按币种匹配);归属=一级供应商→该供应商收款(采购合同乙方账户)</span></div>
+        <div class="add">${bankEdit?'<button class="btn add" onclick="addBank()">+ 添加账户</button>':'<span class="hint" style="border:0;padding:0 10px;color:#8a93a3">点右上「编辑」修改账户信息；保存后请发布共享配置完成云端同步</span>'}<span class="hint" style="border:0;padding:0 10px">归属留空=出口公司收款(客户发票/销售合同,按币种匹配);归属=一级供应商→该供应商收款(采购合同乙方账户)</span></div>
       </div>
       ${(DB.hiddenParties||[]).length?`<div class="cd"><div class="rec">已隐藏主体 ${(DB.hiddenParties||[]).length} 个: ${(DB.hiddenParties||[]).map((v,i)=>esc(v)+` <button onclick="unhide('hiddenParties',${i})">恢复</button>`).join(' · ')}</div></div>`:''}
       <div style="display:flex;gap:8px;margin:2px 0 12px;flex-wrap:wrap;padding-left:16px">
@@ -5044,8 +5050,11 @@ function mergeSharedCfg(cfg){
   /* 模板(软件级共享) + 商品库覆盖层 */
   if(cfg.templates){const _m=Object.assign({},DB.templates);for(const _k in cfg.templates){if(cfg.templates[_k]!=null)_m[_k]=cfg.templates[_k];}DB.templates=_m;}
   if(cfg.skuOverride)DB.skuOverride=Object.assign({},cfg.skuOverride,DB.skuOverride);
-  if(cfg.bankInfo)DB.bankInfo=Object.assign({},DB.bankInfo||{},cfg.bankInfo);
-  if(Array.isArray(cfg.bankAccounts)&&cfg.bankAccounts.length)DB.bankAccounts=cfg.bankAccounts;
+  if(DB._bankDirty){ /* v3.10.14g 本地银行账户有未发布改动: 跳过云端覆盖(bankInfo/bankAccounts), 发布后恢复同步 */ }
+  else{
+    if(cfg.bankInfo)DB.bankInfo=Object.assign({},DB.bankInfo||{},cfg.bankInfo);
+    if(Array.isArray(cfg.bankAccounts)&&cfg.bankAccounts.length)DB.bankAccounts=cfg.bankAccounts;
+  }
   DB._sharedCfg={at:cfg._at||'',t1:(cfg.tier1Suppliers||[]).length,sup:(cfg.supplierMap?Object.keys(cfg.supplierMap).length:0),shippers:(cfg.parties&&cfg.parties.shippers?cfg.parties.shippers.length:0),ok:true};
   save();renderAll();
   updCloudBadge();
@@ -5053,6 +5062,7 @@ function mergeSharedCfg(cfg){
 }
 function updCloudBadge(){
   const b=document.getElementById('cloudBadge');if(!b)return;
+  if(DB._bankDirty){b.textContent='⚠ 银行账户有本地改动未发布';b.style.color='var(--warn)';return;}   /* v3.10.14g */
   const sc=DB._sharedCfg;
   b.textContent=sc&&sc.ok?('✅ 配置已同步'+(sc.at?' '+sc.at.slice(11,16):'')):(DB._sharedCfgErr?'⚠ 配置拉取失败(点击重试)':'☁ 配置同步中…');
   b.style.color=sc&&sc.ok?'var(--ok)':(DB._sharedCfgErr?'var(--warn)':'var(--mut)');
