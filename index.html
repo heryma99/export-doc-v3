@@ -4820,19 +4820,19 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
       </div>
       <div class="cd">
         <div class="hd"><div class="bar" style="background:#D85A30"></div><p class="ttl">银行账户</p><span class="cnt">${(DB.bankAccounts||[]).length} 个 · 归属+币种自动匹配${bankEdit?' · 编辑中(未保存)':''}</span>${bankEdit?'<button class="btn add" onclick="bankEditSave()">保存</button> <button class="btn" onclick="bankEditCancel()">取消</button>':'<button class="btn" onclick="bankEditOn()">编辑</button>'}</div>
-        <table><tr><th style="width:11%">币种</th><th style="width:10%">付款方式</th><th style="width:13%">开户行</th><th style="width:12%">户名</th><th style="width:12%">开户行(繁)</th><th style="width:11%">户名(繁)</th><th style="width:11%">账号</th><th style="width:16%">归属(空=出口公司收款)</th><th style="width:14%">操作</th></tr><tbody>
+        <div style="overflow-x:auto"><table style="border-collapse:collapse"><tr style="white-space:nowrap"><th style="padding:4px 8px">币种</th><th style="padding:4px 8px">付款方式</th><th style="padding:4px 8px">开户行</th><th style="padding:4px 8px">户名</th><th style="padding:4px 8px">开户行(繁)</th><th style="padding:4px 8px">户名(繁)</th><th style="padding:4px 8px">账号</th><th style="padding:4px 8px">归属(空=出口公司收款)</th><th style="padding:4px 8px">操作</th></tr><tbody>
           ${(DB.bankAccounts||[]).map((b,i)=>`<tr>
-            <td><input value="${esc(b.cur||'')}" placeholder="CNY 人民币" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'cur',this.value)"></td>
-            <td><input value="${esc(b.pay||'T/T')}" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'pay',this.value)"></td>
-            <td><input value="${esc(b.bank||'')}" placeholder="开户行" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'bank',this.value)"></td>
-            <td><input value="${esc(b.name||'')}" placeholder="户名" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'name',this.value)"></td>
-            <td><input value="${esc(b.bankT||'')}" placeholder="繁体,销售合同用(自动)" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'bankT',this.value)"></td>
-            <td><input value="${esc(b.nameT||'')}" placeholder="繁体,销售合同用(自动)" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'nameT',this.value)"></td>
-            <td><input value="${esc(b.no||'')}" placeholder="账号" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'no',this.value)"></td>
+            <td><input value="${esc(b.cur||'')}" title="${esc(b.cur||'')}" placeholder="CNY 人民币" style="width:96px" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'cur',this.value)"></td>
+            <td><input value="${esc(b.pay||'T/T')}" title="${esc(b.pay||'T/T')}" style="width:52px" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'pay',this.value)"></td>
+            <td><input value="${esc(b.bank||'')}" title="${esc(b.bank||'')}" placeholder="开户行" style="width:235px" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'bank',this.value)"></td>
+            <td><input value="${esc(b.name||'')}" title="${esc(b.name||'')}" placeholder="户名" style="width:178px" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'name',this.value)"></td>
+            <td><input value="${esc(b.bankT||'')}" title="${esc(b.bankT||'')}" placeholder="繁体,销售合同用(自动)" style="width:235px" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'bankT',this.value)"></td>
+            <td><input value="${esc(b.nameT||'')}" title="${esc(b.nameT||'')}" placeholder="繁体,销售合同用(自动)" style="width:178px" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'nameT',this.value)"></td>
+            <td><input value="${esc(b.no||'')}" title="${esc(b.no||'')}" placeholder="账号" style="width:132px" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'no',this.value)"></td>
             <td><select ${bankEdit?'':'disabled'} onchange="if(bankEdit)updBank(${i},'owner',this.value)"><option value="">(出口公司收款)</option>${t1s.map(t=>`<option value="${esc(t)}" ${String(b.owner||'')===t?'selected':''}>${esc(t)}(采购收款)</option>`).join('')}</select></td>
             <td><button class="btn del" ${bankEdit?'':'style="visibility:hidden"'} onclick="if(bankEdit&&confirm('删除该账户?'))delBank(${i})">删除</button></td></tr>`).join('')}
           ${!(DB.bankAccounts||[]).length?`<tr><td colspan="7" class="muted" style="text-align:center">暂无账户，点下方「+ 添加账户」</td></tr>`:''}
-        </tbody></table>
+        </tbody></table></div>   <!-- v3.10.14j 内容自适应+横向滚动, 列宽不再固定百分比截断 -->
         <div class="add">${bankEdit?'<button class="btn add" onclick="addBank()">+ 添加账户</button>':'<span class="hint" style="border:0;padding:0 10px;color:#8a93a3">点右上「编辑」修改账户信息；保存后请发布共享配置完成云端同步</span>'}<span class="hint" style="border:0;padding:0 10px">归属留空=出口公司收款(客户发票/销售合同,按币种匹配);归属=一级供应商→该供应商收款(采购合同乙方账户)</span></div>
       </div>
       ${(DB.hiddenParties||[]).length?`<div class="cd"><div class="rec">已隐藏主体 ${(DB.hiddenParties||[]).length} 个: ${(DB.hiddenParties||[]).map((v,i)=>esc(v)+` <button onclick="unhide('hiddenParties',${i})">恢复</button>`).join(' · ')}</div></div>`:''}
