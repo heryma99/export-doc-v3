@@ -4630,22 +4630,7 @@ function partyEditSave(t,di){
   if(nv!==old){if(t==='buyer')updBuyer(di,nv);else updParty(t,di,nv);}
   if(t==='shipper'){updCode(di,'usci',gv('pe_usci'));updCode(di,'reg',gv('pe_reg'));}
   if(t==='buyer'){setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'deliveryAddr',gv('pe_daddr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13e 采购主体字段完善: 存入按名称键控的共享档案表, 与发货人同名即同一份档案 */
-     else {if(t==='consignee'){   /* v3.11 客户定价体系(排他+校验+二次确认+相似名检测) */
-     const _ps=gv('pe_priceset')||'D';
-     const _hasRate=gv('pe_rate')!=='';
-     const _rt=+gv('pe_rate');
-     if(_hasRate&&!(_rt>0&&_rt<1)){alert('毛利率须在 0~1 之间（如 0.2 表示 20%）');return;}
-     if(nv!==old){const _nm=x=>String(x||'').replace(/\s+/g,'').replace(/（/g,'(').replace(/）/g,')').toUpperCase();
-       const _dup=DB.parties.consignees.find(x=>x!==old&&_nm(x)===_nm(nv));
-       if(_dup){alert('与已有收货人「'+_dup+'」高度相似，可能重复建档，请核对名称');return;}}
-     const _oldPs=(partyProfile(old)||{}).priceSetId||'D';
-     if(_ps!==_oldPs){const _cnt=DB.drafts.filter(x=>!x.confirmed&&x.header&&x.header.consignee===old).length;
-       if(!confirm('客户「'+old+'」将切换价格体系 '+_oldPs+' → '+_ps+'，影响 '+_cnt+' 张未锁定草单（切后请点草单「重算价格」生效）。确认？'))return;
-       if(!DB.priceLog)DB.priceLog=[];DB.priceLog.push({at:new Date().toISOString(),cust:old,from:_oldPs,to:_ps,rate:_hasRate?_rt:null});}
-     setPartyProfile(nv,'priceSetId',_ps);
-     if(_hasRate)setPartyProfile(nv,'rate',_rt);
-   }
-   setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
+     else {setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
   partyEdit=null;renderSetBody();
 }
 /* 采购主体 */
@@ -4846,6 +4831,30 @@ function apPriceImport(){
   save();renderSetBody();
   alert('导入完成：成功 '+ok+' 条'+(fail.length?('，失败 '+fail.length+' 行（格式需为 SKU+Tab+价格）：\n'+fail.slice(0,5).join('\n')):''));
 }
+/* v3.11f 客户定价规则表(售价公式页统一维护: 体系/毛利率,校验+二次确认+priceLog) */
+function custPriceSave(idx){
+  const name=(DB.parties.consignees||[])[idx];if(!name)return;
+  const ps=(document.getElementById('cps_'+idx)||{value:'D'}).value;
+  const rv=(document.getElementById('crt_'+idx)||{value:''}).value.trim();
+  const hasRate=rv!=='';
+  const rt=+rv;
+  if(hasRate&&!(rt>0&&rt<1)){alert('毛利率须在 0~1 之间（如 0.2 表示 20%）');return;}
+  const oldPs=(partyProfile(name)||{}).priceSetId||'D';
+  const oldRate=(partyProfile(name)||{}).rate;
+  if(ps!==oldPs){
+    const cnt=DB.drafts.filter(x=>!x.confirmed&&x.header&&x.header.consignee===name).length;
+    if(!confirm('客户「'+name+'」将切换价格体系 '+oldPs+' → '+ps+'，影响 '+cnt+' 张未锁定草单（切后请点草单「重算价格」生效）。确认？'))return;
+    if(!DB.priceLog)DB.priceLog=[];
+    DB.priceLog.push({at:new Date().toISOString(),cust:name,from:oldPs,to:ps,rate:hasRate?rt:null});
+  } else if(hasRate&&rt!==oldRate){
+    if(!DB.priceLog)DB.priceLog=[];
+    DB.priceLog.push({at:new Date().toISOString(),cust:name,from:(oldRate==null?'(默认)':oldRate),to:rt});
+  }
+  setPartyProfile(name,'priceSetId',ps);
+  if(hasRate)setPartyProfile(name,'rate',rt);
+  save();renderSetBody();
+  alert('已保存：'+name+' → '+ps+(hasRate?(' · 毛利率 '+Math.round(rt*100)+'%'):'（毛利率维持原值）')+'；已有草单如需生效请点草单「重算价格」');
+}
 function renderSetBody(){
   const b=document.getElementById('setBody');let h='';
   if(curTab==='party'){
@@ -4908,7 +4917,7 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'—')}</td><td>${esc(p.delivery
         <div class="hd"><div class="bar" style="background:#1D9E75"></div><p class="ttl">境外收货人</p><span class="cnt">${consignees.length} 个</span></div>
         <table><tr><th style="width:22%">名称</th><th style="width:30%">地址(销售合同甲方/客户发票抬头)</th><th style="width:10%">联系人</th><th style="width:10%">联系人(简体)</th><th style="width:17%">邮箱</th><th style="width:15%">操作</th></tr><tbody>
           ${consignees.map((s,i)=>{const di=DB.parties.consignees.indexOf(s);const p=partyProfile(s);const ed=partyEdit&&partyEdit.t==='consignee'&&partyEdit.di===di;
-if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td>${t==='consignee'?`<td><select id="pe_priceset" style="width:120px"><option value="D" ${(p.priceSetId||'D')==='D'?'selected':''}>D（现有价）</option><option value="AP" ${p.priceSetId==='AP'?'selected':''}>AP（AP专属价）</option></select></td><td><input id="pe_rate" value="${esc(p.rate!=null?p.rate:'')}" placeholder="毛利率如0.2" style="width:96px"></td><td style="font-size:11px;color:#8a93a3" id="pe_ratePct">${p.rate!=null?('='+Math.round(p.rate*100)+'%'):'=默认'}</td>`:''}<td><button class="btn add" onclick="partyEditSave('consignee',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
+if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><button class="btn add" onclick="partyEditSave('consignee',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
 return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td><button class="btn" onclick="partyEditOn('consignee',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该收货人?'))delParty('consignee',${di})">删除</button></td></tr>`;}).join('')}
         </tbody></table>
         <div class="add"><input id="newParty_consignee" placeholder="+ 新增境外收货人"><button class="btn add" onclick="addParty('consignee')">添加</button></div>
@@ -5059,7 +5068,17 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
       <div class="hint" style="padding-left:16px">内置国别可改享惠值/隐藏;自定义国别可增删改。生成草单时按此自动判定规格型号的「出口享惠」段;改动随共享配置发布后全员生效。</div>
     </div>`;
   } else if(curTab==='price'){
-    h=`<div class="row"><div class="field"><label>毛利率（默认 0.20）</label><input value="${DB.price.rate}" onchange="DB.price.rate=+this.value;save();renderSetBody();renderDrafts();"></div>
+    h=`<div class="cd">
+        <div class="hd"><div class="bar" style="background:#7C3AED"></div><p class="ttl">客户定价规则（按境外收货人）</p><span class="cnt">${(DB.parties.consignees||[]).filter(Boolean).length} 个客户 · 申报价=成本/(1-毛利率)</span></div>
+        <div style="padding:10px 14px">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <tr style="color:#8a93a3"><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">境外收货人</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">价格体系</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">毛利率</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">当前生效公式</th><th style="width:60px"></th></tr>
+            ${(DB.parties.consignees||[]).map(function(s,ci){if(!s||!s.trim())return '';const p=partyProfile(s);const ps=p.priceSetId||'D';const rt=p.rate;const di=(DB.parties.consignees||[]).indexOf(s);
+      return `<tr><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${esc(s)}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6"><select id="cps_${di}"><option value="D" ${ps==='D'?'selected':''}>D（现有价）</option><option value="AP" ${ps==='AP'?'selected':''}>AP（AP专属价）</option></select></td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6"><input id="crt_${di}" value="${rt!=null?rt:''}" placeholder="默认=全局" style="width:80px"></td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6;color:#8a93a3;font-size:11px">${ps==='AP'?(rt!=null?('AP价/(1-'+rt+')'):'AP价/(1-默认0.2)'):'现有成本/(1-'+(rt!=null?rt:'全局')+')'}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6"><button class="btn" onclick="custPriceSave(${di})">保存</button></td></tr>`;}).join('')}
+          </table>
+          <div style="font-size:11px;color:#8a93a3;margin-top:6px">未配置的客户=D 体系+全局毛利率（上方输入框）；AP 体系取「AP 价表」页签的价格；缺价行拦截不出单；改动留痕 priceLog</div>
+        </div>
+      </div><div class="row"><div class="field"><label>毛利率（默认 0.20）</label><input value="${DB.price.rate}" onchange="DB.price.rate=+this.value;save();renderSetBody();renderDrafts();"></div>
       <div class="field"><label>美元汇率（换汇成本核用）</label><input value="${DB.price.exch}" onchange="DB.price.exch=+this.value;save();"></div></div>
       <div class="note">定价公式（未来/现行口径 = 毛利率法）：<br><code>申报价 = 不含税采购价 ÷ (1 − 毛利率)</code><br>例：不含税 102.9 ÷ 0.8 = <b>128.625</b>。退税基数 = 不含税采购价；应退 = 不含税采购价 × 13%。历史旧单 3 步法（×1.20575）已弃用。</div>`;
   } else if(curTab==='mon'){
