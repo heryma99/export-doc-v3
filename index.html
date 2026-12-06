@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261204：词组级简繁转换(皇后/头发/干净等一词多形选字全对,OpenCC官方口径) / 银行账户编辑保存两态+云端改动保护 / 采购合同乙方住所字体统一 / 单位数据驱动(连衣裙自动条) / 落款签字线底端对齐 / SKU前缀匹配单位</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261206：AP客户定价体系(独立AP价表+客户绑定体系/毛利率,换收货人自动重算,AP缺价拦截不出单,申报价=成本/(1-毛利率)) / 价格哨兵与功能用例入回归(109项) / 词组级简繁转换 / 银行账户编辑保存两态+云端保护 / 单位数据驱动 / PL重建补unit</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -302,6 +302,7 @@
 <script src="jszip.min.js"></script>
 <!-- 采购合同模板(内嵌 base64，由 采购模板(1).xlsx 清洗归一生成)；exceljs 懒加载用于「模板盖章」导出 -->
 <script src="phr_sc.js?v=20261204a"></script>
+ <script src="ap_prices.js?v=20261206a"></script>
 <script src="tpl_purchase.js?v=20261204b"></script>
 <!-- HS 出口退税率表（REBATE_RATES：10位海关编码→退税率；仅「退税测算」面板读取，不参与任何单证输出。不存在则面板全部标黄提醒，不报错） -->
 <script src="rebate_rates.js?v=20260917_1700"></script>
@@ -909,7 +910,7 @@ function hardExcelCells(ws,fn){ try{ const _det=(fn===jianAll)?SC_T2S:SC_S2T;   
 
 DB=load()||defaultDB();
 /* v3.10.13d 销售合同(繁)字段自动预填：每个发货人档案缺 sc* 时, 用其已维护的名称/地址/联系人/邮箱硬转繁体填入(井太兰/深圳祥拓等即刷即有) */
-(function(){let _ch=false;(DB.parties.shippers||[]).forEach(function(s){const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(!p.scName){p.scName=hardT(s);_ch=true;}if(p.scAddr===undefined){p.scAddr=hardT(p.addr||'');_ch=true;}if(p.scContact===undefined){p.scContact=hardT(p.contactS||p.contact||'');_ch=true;}if(p.scEmail===undefined){p.scEmail=p.email||'';_ch=true;}});(DB.orders||[]).forEach(function(o){if(!o.currency){o.currency='CNY 人民币';_ch=true;}});/* v3.10.13h 银行账户繁体预填: bankT/nameT 缺失时用开户行/户名硬转繁体(销售合同专用,人工可在维护卡片改写覆盖) */(function(){const _bs=[DB.bankInfo].concat(DB.bankAccounts||[]).filter(Boolean);_bs.forEach(function(b){if(b.bankT===undefined){b.bankT=hardT(b.bank||'');_ch=true;}if(b.nameT===undefined){b.nameT=hardT(b.name||'');_ch=true;}});})();(DB.buyerParties||[]).forEach(function(s){if(!s)return;const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(p.deliveryAddr===undefined){p.deliveryAddr=(s.indexOf('深圳祥拓')===0)?'广东省东莞市厚街镇恒通路6号':(p.addr||'');_ch=true;}});if(_ch)save();})();
+(function(){let _ch=false;DB.apPrices=DB.apPrices||{};(DB.parties.shippers||[]).forEach(function(s){const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(!p.scName){p.scName=hardT(s);_ch=true;}if(p.scAddr===undefined){p.scAddr=hardT(p.addr||'');_ch=true;}if(p.scContact===undefined){p.scContact=hardT(p.contactS||p.contact||'');_ch=true;}if(p.scEmail===undefined){p.scEmail=p.email||'';_ch=true;}});(DB.orders||[]).forEach(function(o){if(!o.currency){o.currency='CNY 人民币';_ch=true;}});/* v3.10.13h 银行账户繁体预填: bankT/nameT 缺失时用开户行/户名硬转繁体(销售合同专用,人工可在维护卡片改写覆盖) */(function(){const _bs=[DB.bankInfo].concat(DB.bankAccounts||[]).filter(Boolean);_bs.forEach(function(b){if(b.bankT===undefined){b.bankT=hardT(b.bank||'');_ch=true;}if(b.nameT===undefined){b.nameT=hardT(b.name||'');_ch=true;}});})();(DB.buyerParties||[]).forEach(function(s){if(!s)return;const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(p.deliveryAddr===undefined){p.deliveryAddr=(s.indexOf('深圳祥拓')===0)?'广东省东莞市厚街镇恒通路6号':(p.addr||'');_ch=true;}});if(_ch)save();})();
 /* 启动自愈：清掉历史遗留的孤儿数据（旧版删除未级联导致的"删了还在"残留） */
 (function(){try{const n=purgeOrphans();if(n){try{localStorage.setItem(LS_KEY,JSON.stringify(DB));}catch(e){}console.warn('[V3] 启动自愈：已清理孤儿数据 '+n+' 条');}}catch(e){}})();
 /* 商品库 = 大批量源数据(商品库数据.js, 不持久化) + 用户覆盖层(skuOverride, 持久化, 体积小)。
@@ -956,6 +957,22 @@ function decRound(x,dp){
   return neg? -(r/m) : r/m;
 }
 const declPrice=c=>decRound(c.noTax/(1-PRICE_RATE()),4);
+/* v3.11 客户定价体系: 唯一取价入口(铁律: 无分支无回落; D体系=现有路径逐字节等价) */
+function priceOf(s,consignee){
+  const prof=(consignee&&partyProfile(consignee))||{};
+  const set=prof.priceSetId||'D';
+  const rate=(set==='D')?(+DB.price.rate||0.2):(function(v){v=+v;return (v>0&&v<1)?v:0.2;})(prof.rate);
+  if(set&&set!=='D'){
+    const key=s&&s.sku;
+    const apFile=(window.__AP_PRICES__||{})[key];
+    const apLocal=(DB.apPrices||{})[key];
+    const raw=(apLocal!==undefined&&apLocal!==null&&apLocal!=='')?+apLocal:(apFile!==undefined&&apFile!==null&&apFile!=='')?+apFile:NaN;
+    if(!(raw>0)) return {cost:0,decl:0,tax:0,set:set,rate:rate,src:'ap_prices',missing:true};
+    return {cost:decRound(raw,4),decl:decRound(raw/(1-rate),4),tax:decRound(raw*1.13,4),set:set,rate:rate,src:'ap_prices',missing:false};
+  }
+  const noTax=+s.noTax||0;
+  return {cost:(s.noTax||0),decl:noTax?declPrice(s):0,tax:+s.tax||0,set:'D',rate:rate,src:'sku_bulk',missing:false};   /* v3.11b2 cost 保留原始类型(s.noTax||0与旧buildRawLines逐字节一致——A组预演抓到+号强转类型差异) */
+}
 /* ── 行高自适应(2026-09-11 用户确认方案A): 按内容计算行高, 只增不减, 不碰任何文字/数据/合并/列宽/A4打印设置 ──
    hpt = max(现值, 行数*字号*1.35 + 2.85); 行数 = Σ每段 ceil(文字占宽/每行可用宽);
    units: 中文/全角=2, ASCII=1; 宽度单位以 11pt 默认字体为基准 → 按 字号/11 缩放; 0.92 = 单元格内边距折损; 1.02 = 余量 */
@@ -1757,11 +1774,11 @@ function defaultHeader(o){
     freight:'/O/',premium:'/O/',misc:'/O/',container:'',attach:'合同；发票；装箱单',marks:'',special:'/',priceEff:'/',royalty:'/',
     declarer:'',declUnit:''}; /* v3.8.3 申报单位改独立手填字段、默认空、不跟发货人联动(2026-11-19用户确认B:委托报关行场景);存量草单旧值不动 */
 }
-function buildRawLines(items,destCountry){
+function buildRawLines(items,destCountry,consignee){   /* v3.11 consignee 定价体系路由 */
   const e0=enjoysOf(destCountry||'');
-  return items.map(it=>{const s=getSku(it.sku)||{};
+  return items.map(it=>{const s=getSku(it.sku)||{};const _pp=priceOf(s,consignee);   /* v3.11 唯一取价入口 */
     return {sku:it.sku,name:s.cn||it.name,en:s.en||'',hs:s.hs||'',mat:s.mat||'',brandType:resolveBrandType(s),enjoys:e0,
-      decl:s.noTax?declPrice(s):0,cost:s.noTax||0,tax:+s.tax||0,qty:it.qty,gw:it.gw,nw:it.nw,box:it.box,boxNo:it.boxNo||'',
+      decl:_pp.decl,cost:_pp.cost,tax:_pp.tax,_priceSetId:_pp.set,_rate:_pp.rate,_priceSrc:_pp.src,_apMissing:_pp.missing?1:0,qty:it.qty,gw:it.gw,nw:it.nw,box:it.box,boxNo:it.boxNo||'',
       boxCnt:it.boxCnt||0,qtyPerBox:it.qtyPerBox||0,boxSeq:it.boxSeq||[],boxSeqW:it.boxSeqW||[],_gwFinal:!!it._gwFinal,   /* v2.36：箱矩阵真箱重精确分摊标记必须透传，否则 mergeLines 二次分摊重复计重 */
       supplier:s.supplier||s.factory||'⚠未匹配',style:s.style||it.style||'',weave:s.weave||'',gender:s.gender||'',kind:s.kind||'',
       upmat:s.upmat||'',solemat:s.soleMat||s.solemat||'',use:s.use||'',brand:s.brand||'',matched:!!s.cn,
@@ -1782,7 +1799,7 @@ function genDraft(ordId){
   if(!rec){alert('订单 '+o.id+' 的来源记录不存在（可能已删除），请重新上传文件后重新生单');return;}
   const locked=!(o.destCountry&&o.currency);
   const e0=enjoysOf(o.destCountry);
-  const rawLines=buildRawLines(ordItems(o),o.destCountry);
+  const rawLines=buildRawLines(ordItems(o),o.destCountry,o.consignee);
   const dft={id:uid('D'),ordId,locked,
     header:defaultHeader(o),
     rawLines:rawLines,mergeMode:'M0',mergeSup:true,lines:mergeLines(rawLines,'M0',true),monitor:null,confirmed:false,sum:(rec&&rec.sum)||null}; /* 单写多读(2026-10-15)：权威合计实时读记录；v2.39：mergeSup 默认 true=按供应商分行（用户 10-22 确认，原改动做在旧副本被覆盖，今合并回主线） */
@@ -1803,7 +1820,9 @@ function genMergedDraft(ids){
   const ords=ids.map(id=>DB.orders.find(o=>o.id===id)).filter(Boolean);
   if(ords.length<2){alert('未找到足够订单');return;}
   const base=ords[0];
-  const bad=ords.find(o=>bucketKey(o)!==bucketKey(base));
+  const _ps=ords.map(o=>(partyProfile(o.consignee)||{}).priceSetId||'D');
+   if(new Set(_ps).size>1){alert('合并失败：所选订单的价格体系不一致（'+_ps.join(' / ')+'）。AP 与非 AP 订单不能合并出单。');return;}
+   const bad=ords.find(o=>bucketKey(o)!==bucketKey(base));
   if(bad){alert('合并拦截：订单 '+bad.id+' 的「'+describeDiff(base,bad)+'」与其它单不一致，禁止同桶合并。请只选同红线维度的订单。');return;}
   /* v2.37 合规闸：黑名单供应商与非黑名单来源禁止同票合并（防污染整票退税）。全部为黑名单来源的合并不拦（B12 仍 BLOCK 锁定） */
   let _hasNC=false,_hasOK=false;
@@ -1820,7 +1839,7 @@ function genMergedDraft(ids){
     if(rc.sum)_sums.push(rc.sum);
     _refVers[rc.id]=+rc.recVer||1;
   }
-  const rawLines=buildRawLines(items,destCountry);
+  const rawLines=buildRawLines(items,destCountry,base.consignee);
   /* 权威合计（2026-10-15 改实时读记录）：各票解析层 packSummary 合计相加；任一缺失则 null 回退旧重算路径 */
 
   const sum=(_sums.length===ords.length)?{boxCount:_sums.reduce((a,x)=>a+(+x.boxCount||0),0),totalGW:+_sums.reduce((a,x)=>a+(+x.totalGW||0),0).toFixed(3),totalNW:+_sums.reduce((a,x)=>a+(+x.totalNW||0),0).toFixed(3)}:null;
@@ -1895,7 +1914,7 @@ function renderDrafts(){
   const h=`<div class="row" style="margin-bottom:10px">
     <div class="field"><label>境内发货人</label><select onchange="setHeader('${d.id}','shipper',this.value)">${optStr(DB.parties.shippers,H.shipper)}</select></div>
     <div class="field"><label>采购主体(采购合同采购方)</label><select onchange="setHeader('${d.id}','buyer',this.value)">${optStr(Array.from(new Set([].concat(DB.buyerParties||[],DB.parties.shippers||[],[H.buyer||H.shipper]).filter(Boolean))),H.buyer||H.shipper)}</select></div>
-    <div class="field"><label>境外收货人</label><select onchange="setHeader('${d.id}','consignee',this.value)">${optStr(DB.parties.consignees,H.consignee)}</select></div>
+    <div class="field"><label>境外收货人</label><select onchange="setHeader('${d.id}','consignee',this.value);reapplyPricePolicyAfter('${d.id}')">${optStr(DB.parties.consignees,H.consignee)}</select>${(function(){try{const _ps=(partyProfile((H||{}).consignee)||{}).priceSetId;if(_ps&&_ps!=='D'){const _L=(d&&d.rawLines)||(d&&d.lines)||[];if(!_L.length)return '';const _r=(_L.find(l=>l._rate)||{})._rate;return '<span style="font-size:11px;color:#1a7f4e;background:#eaf6ef;border-radius:6px;padding:3px 8px;margin-left:6px;display:inline-block">价格体系：'+_ps+(_r!=null?(' · 毛利率 '+Math.round(_r*100)+'%'):'')+'</span>';}}catch(e){}return '';})()}   /* v3.11b3 标签表达式防御加固: H/d缺失不抛错+无明细行不显示(补测抓到) */</div>
     <div class="field"><label>生产销售单位(=发货人)</label><input value="${H.prodUnit}" disabled style="color:var(--mut)"></div>
     <div class="field"><label>贸易方式</label><select onchange="setHeader('${d.id}','tradeMode',this.value)">${opt(CODE.tradeMode,H.tradeMode.split(' ')[0])}</select></div>
     <div class="field"><label>运输方式 ☑ ${H.transMode}</label><select onchange="setHeader('${d.id}','transMode',this.value)">${opt(CODE.trans,H.transMode.split(' ')[0])}</select></div>
@@ -2002,13 +2021,33 @@ function renderDrafts(){
   document.getElementById('dftArea').innerHTML=tabs+panel+`<div class="stage"><div class="bd">${h}${t}
     <div class="row" style="margin-top:12px;gap:10px">
       <button onclick="runMonitor('${d.id}')">运行监控体系</button>
-      <button class="primary" ${d.monitor&&d.monitor.block?'disabled':''} onclick="confirmDraft('${d.id}')">${d.confirmed?'✓已锁定':'确认/锁定草单 → 输出'}</button>
+      ${(d.rawLines||d.lines||[]).some(l=>l._apMissing)?`<span class="badge bad">AP缺价 ${(d.rawLines||d.lines||[]).filter(l=>l._apMissing).length} 行</span>`:''}
+       ${!d.confirmed?'<button class="btn" onclick="reapplyPricePolicy(\'${d.id}\')">重算价格</button>':''}
+       <button class="primary" ${d.monitor&&d.monitor.block?'disabled':''} onclick="confirmDraft('${d.id}')">${d.confirmed?'✓已锁定':'确认/锁定草单 → 输出'}</button>
       ${d.monitor&&d.monitor.block?'<span class="badge bad">有阻断项，未通过不可锁定</span>':''}
       ${d.isMerged?`<button class="ghost small" onclick="openRevoke('${d.id}')">撤销合并</button>`:''}<button class="ghost small" onclick="delDraft('${d.id}')">删除草单</button>
     </div>${mh}</div></div>`;
   updRail();
 }
-function setHeader(did,f,v){const d=DB.drafts.find(x=>x.id===did);if(!d)return;const dot=f.indexOf('.');if(dot>0){const k=f.slice(0,dot),sk=f.slice(dot+1);if(!d.header[k]||typeof d.header[k]!=='object')d.header[k]={};d.header[k][sk]=v;}else{d.header[f]=v;if(f==='shipper'){d.header.prodUnit=v;d.header.buyer=v;/* v3.8.1 三字段恒等(用户2026-11-19确认):境内发货人=采购主体=生产销售单位 */const c=(DB.parties.codes&&DB.parties.codes[v])||{};d.header.shipperUSCI=c.usci||'';d.header.shipperReg=c.reg||'';d.header.prodUSCI=c.usci||'';}if(f==='buyer'){d.header.shipper=v;d.header.prodUnit=v;const c2=(DB.parties.codes&&DB.parties.codes[v])||{};d.header.shipperUSCI=c2.usci||'';d.header.shipperReg=c2.reg||'';d.header.prodUSCI=c2.usci||'';}/* 主体变更 → 销售合同甲乙方自动跟随(档案引用) */if(f==='shipper'||f==='consignee'||f==='buyer'){ /* v3.10.13f buyer分支补快照重建: 恒等联动改发货人后 partyA/partyB 旧快照不刷新(销售合同乙方仍显示旧主体) */ const pa=partyProfile(d.header.consignee),pb=partyProfile(d.header.shipper);d.header.partyA={name:d.header.consignee||'',addr:pa.addr||'',contact:pa.contact||'',email:pa.email||''};d.header.partyB={name:d.header.shipper||'',addr:pb.addr||'',contact:pb.contact||'',email:pb.email||'',tel:pb.tel||'',phone:pb.phone||''};}}save();renderDrafts();}
+/* v3.11 价格策略重算: 按当前客户档案策略重算草单行价格(只动 decl/cost/tax 与策略字段,不碰数量/重量/单位) */
+function reapplyPricePolicy(did,skipConfirm){
+  const d=DB.drafts.find(x=>x.id===did);if(!d)return;
+  if(d.confirmed){alert('草单已锁定出单，如需改价请先解锁');return;}
+  const L=(d.rawLines&&d.rawLines.length)?d.rawLines:(d.lines||[]);
+  if(!L.length){alert('草单无明细行');return;}
+  if(!skipConfirm&&!confirm('将按当前价格策略重算 '+L.length+' 行的成本/申报价（不碰数量与重量；人工调整过的单价将被覆盖）。确认？'))return;
+  L.forEach(l=>{const s=getSku(l.sku)||{};const _pp=priceOf(s,(d.header||{}).consignee);   /* v3.11b3 header缺失防御(全字段退化测试抓到) */
+    l.decl=_pp.decl;l.cost=_pp.cost;l.tax=_pp.tax;l._priceSetId=_pp.set;l._rate=_pp.rate;l._priceSrc=_pp.src;l._apMissing=_pp.missing?1:0;});
+  d.monitor=null;save();renderDrafts();
+  const _miss=L.filter(l=>l._apMissing).length;
+  alert(_miss?('重算完成，'+_miss+' 行 AP 缺价已拦截（该行不出单）——请到「AP 价表」补价后再点一次重算'):'重算完成');
+}
+/* v3.11b 换收货人自动重算: setHeader 完成后按新客户体系静默重算(不碰 setHeader 括号结构) */
+function reapplyPricePolicyAfter(did){
+  const d=DB.drafts.find(x=>x.id===did);
+  if(d&&!d.confirmed&&(d.rawLines||d.lines||[]).length)reapplyPricePolicy(did,true);
+}
+function setHeader(did,f,v){const d=DB.drafts.find(x=>x.id===did);if(!d)return;const dot=f.indexOf('.');if(dot>0){const k=f.slice(0,dot),sk=f.slice(dot+1);if(!d.header[k]||typeof d.header[k]!=='object')d.header[k]={};d.header[k][sk]=v;}else{d.header[f]=v;if(f==='shipper'){d.header.prodUnit=v;d.header.buyer=v;/* v3.8.1 三字段恒等(用户2026-11-19确认):境内发货人=采购主体=生产销售单位 */const c=(DB.parties.codes&&DB.parties.codes[v])||{};d.header.shipperUSCI=c.usci||'';d.header.shipperReg=c.reg||'';d.header.prodUSCI=c.usci||'';}if(f==='buyer'){d.header.shipper=v;d.header.prodUnit=v;const c2=(DB.parties.codes&&DB.parties.codes[v])||{};d.header.shipperUSCI=c2.usci||'';d.header.shipperReg=c2.reg||'';d.header.prodUSCI=c2.usci||'';}/* 主体变更 → 销售合同甲乙方自动跟随(档案引用) */if(f==='shipper'||f==='consignee'||f==='buyer'){ /* v3.10.13f buyer分支补快照重建: 恒等联动改发货人后 partyA/partyB 旧快照不刷新(销售合同乙方仍显示旧主体) */ const pa=partyProfile(d.header.consignee),pb=partyProfile(d.header.shipper);d.header.partyA={name:d.header.consignee||'',addr:pa.addr||'',contact:pa.contact||'',email:pa.email||''};d.header.partyB={name:d.header.shipper||'',addr:pb.addr||'',contact:pb.contact||'',email:pb.email||'',tel:pb.tel||'',phone:pb.phone||''};}}   /* v3.11 换收货人后请点草单「重算价格」按新客户体系重算 */save();renderDrafts();}
 function setLine(did,i,k,v){const d=DB.drafts.find(x=>x.id===did);if(!d)return;d.lines[i][k]=v;
   /* 单写多读第二批（2026-10-15）：手工修改记入覆盖层——记录刷新重建行后可重新应用 */
   d.overrides=d.overrides||[];
@@ -2437,7 +2476,8 @@ function confirmDraft(did){
   const d=DB.drafts.find(x=>x.id===did);if(!d)return;
   if(!d.monitor)runMonitor(did); /* B11 配套：监控已过期/未跑时锁定前强制重跑（runMonitor 内部会写回 d.monitor） */
   if(d.monitor&&d.monitor.block){alert('存在阻断项，先修复再锁定');return;}
-  d.confirmed=true;
+   if((d.rawLines||d.lines||[]).some(l=>l._apMissing)){alert('存在 AP 缺价行（红标所示），先到「AP 价表」补价并重算，再锁定');return;}   /* v3.11 */
+   d.confirmed=true;
   /* 采购合同按一级供应商(归集后签约主体)出；明细保留二级原工厂 */
   const suppliers=[...new Set(d.lines.map(l=>consolidatedSupplier(l.supplier)))];
   const out=[
@@ -2474,7 +2514,7 @@ function deriveRawLines(d){
     ordItems(x.o).forEach(i=>{const cp=Object.assign({},i);if(Array.isArray(cp.boxSeq))cp.boxSeq=cp.boxSeq.map(function(b){return +b+shift;});items.push(cp);});
     shift+=(+(x.rec.sum&&x.rec.sum.boxCount)||0);
   });
-  return buildRawLines(items,(pairs[0]&&pairs[0].o&&pairs[0].o.destCountry)||(d.header&&d.header.destCountry)||'');
+  return buildRawLines(items,(pairs[0]&&pairs[0].o&&pairs[0].o.destCountry)||(d.header&&d.header.destCountry)||'',d.header&&d.header.consignee);
 }
 function applyOverrides(d,raw){
   (d.overrides||[]).forEach(ov=>{
@@ -4590,7 +4630,22 @@ function partyEditSave(t,di){
   if(nv!==old){if(t==='buyer')updBuyer(di,nv);else updParty(t,di,nv);}
   if(t==='shipper'){updCode(di,'usci',gv('pe_usci'));updCode(di,'reg',gv('pe_reg'));}
   if(t==='buyer'){setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'deliveryAddr',gv('pe_daddr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13e 采购主体字段完善: 存入按名称键控的共享档案表, 与发货人同名即同一份档案 */
-  else {setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
+     else {if(t==='consignee'){   /* v3.11 客户定价体系(排他+校验+二次确认+相似名检测) */
+     const _ps=gv('pe_priceset')||'D';
+     const _hasRate=gv('pe_rate')!=='';
+     const _rt=+gv('pe_rate');
+     if(_hasRate&&!(_rt>0&&_rt<1)){alert('毛利率须在 0~1 之间（如 0.2 表示 20%）');return;}
+     if(nv!==old){const _nm=x=>String(x||'').replace(/\s+/g,'').replace(/（/g,'(').replace(/）/g,')').toUpperCase();
+       const _dup=DB.parties.consignees.find(x=>x!==old&&_nm(x)===_nm(nv));
+       if(_dup){alert('与已有收货人「'+_dup+'」高度相似，可能重复建档，请核对名称');return;}}
+     const _oldPs=(partyProfile(old)||{}).priceSetId||'D';
+     if(_ps!==_oldPs){const _cnt=DB.drafts.filter(x=>!x.confirmed&&x.header&&x.header.consignee===old).length;
+       if(!confirm('客户「'+old+'」将切换价格体系 '+_oldPs+' → '+_ps+'，影响 '+_cnt+' 张未锁定草单（切后请点草单「重算价格」生效）。确认？'))return;
+       if(!DB.priceLog)DB.priceLog=[];DB.priceLog.push({at:new Date().toISOString(),cust:old,from:_oldPs,to:_ps,rate:_hasRate?_rt:null});}
+     setPartyProfile(nv,'priceSetId',_ps);
+     if(_hasRate)setPartyProfile(nv,'rate',_rt);
+   }
+   setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
   partyEdit=null;renderSetBody();
 }
 /* 采购主体 */
@@ -4686,7 +4741,7 @@ function buildSharedConfig(){
     parties:{shippers:DB.parties.shippers,consignees:DB.parties.consignees,currencyList:DB.parties.currencyList,codes:DB.parties.codes||{},profiles:DB.parties.profiles||{}},
     buyerParties:DB.buyerParties||[],supplierMap:DB.supplierMap||{},tier1Suppliers:DB.tier1Suppliers||{},tier1Profiles:DB.tier1Profiles||{},extraSup2:DB.extraSup2||[],
     hiddenParties:DB.hiddenParties||[],hiddenSup2:DB.hiddenSup2||[],prefOverride:DB.prefOverride||{},prefHidden:DB.prefHidden||[],
-    brandTypeMap:DB.brandTypeMap||{},price:DB.price||{},hsLibOverride:DB.hsLibOverride||{},rebateOverride:DB.rebateOverride||{},
+    brandTypeMap:DB.brandTypeMap||{},price:DB.price||{},apPrices:DB.apPrices||{},hsLibOverride:DB.hsLibOverride||{},rebateOverride:DB.rebateOverride||{},
     templates:DB.templates||{},skuOverride:DB.skuOverride||{},bankInfo:DB.bankInfo||{},bankAccounts:DB.bankAccounts||[]};
 }
 /* 导出共享配置(软件级全员共享那份)：维护人导出后交 WorkBuddy 推 GitHub config.json，其他人打开自动拉取 */
@@ -4814,7 +4869,7 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'—')}</td><td>${esc(p.delivery
         <div class="hd"><div class="bar" style="background:#1D9E75"></div><p class="ttl">境外收货人</p><span class="cnt">${consignees.length} 个</span></div>
         <table><tr><th style="width:22%">名称</th><th style="width:30%">地址(销售合同甲方/客户发票抬头)</th><th style="width:10%">联系人</th><th style="width:10%">联系人(简体)</th><th style="width:17%">邮箱</th><th style="width:15%">操作</th></tr><tbody>
           ${consignees.map((s,i)=>{const di=DB.parties.consignees.indexOf(s);const p=partyProfile(s);const ed=partyEdit&&partyEdit.t==='consignee'&&partyEdit.di===di;
-if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><button class="btn add" onclick="partyEditSave('consignee',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
+if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td>${t==='consignee'?`<td><select id="pe_priceset" style="width:120px"><option value="D" ${(p.priceSetId||'D')==='D'?'selected':''}>D（现有价）</option><option value="AP" ${p.priceSetId==='AP'?'selected':''}>AP（AP专属价）</option></select></td><td><input id="pe_rate" value="${esc(p.rate!=null?p.rate:'')}" placeholder="毛利率如0.2" style="width:96px"></td><td style="font-size:11px;color:#8a93a3" id="pe_ratePct">${p.rate!=null?('='+Math.round(p.rate*100)+'%'):'=默认'}</td>`:''}<td><button class="btn add" onclick="partyEditSave('consignee',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
 return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td><button class="btn" onclick="partyEditOn('consignee',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该收货人?'))delParty('consignee',${di})">删除</button></td></tr>`;}).join('')}
         </tbody></table>
         <div class="add"><input id="newParty_consignee" placeholder="+ 新增境外收货人"><button class="btn add" onclick="addParty('consignee')">添加</button></div>
@@ -5086,6 +5141,7 @@ function mergeSharedCfg(cfg){
   if(cfg.prefOverride)DB.prefOverride=Object.assign({},cfg.prefOverride,DB.prefOverride);
   if(Array.isArray(cfg.prefHidden))DB.prefHidden=union(DB.prefHidden,cfg.prefHidden);
   if(cfg.brandTypeMap)DB.brandTypeMap=Object.assign({},cfg.brandTypeMap,DB.brandTypeMap);
+  if(cfg.apPrices&&Object.keys(cfg.apPrices).length)DB.apPrices=Object.assign({},cfg.apPrices,DB.apPrices);   /* v3.11 AP价表: 本地优先 */
   if(cfg.price)DB.price=Object.assign({},DB.price,cfg.price);
   if(cfg.hsLibOverride)DB.hsLibOverride=Object.assign({},cfg.hsLibOverride,DB.hsLibOverride);
   if(cfg.rebateOverride)DB.rebateOverride=Object.assign({},cfg.rebateOverride,DB.rebateOverride);
