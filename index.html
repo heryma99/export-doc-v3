@@ -4807,6 +4807,45 @@ function blAdd(){
   save();if(typeof renderSetBody==='function')renderSetBody();
 }
 function blDel(i){if(!confirm('删除该黑名单项？删除后相关供应商恢复可合规出口。'))return;(DB.complianceBL=DB.complianceBL||[]).splice(i,1);save();if(typeof renderSetBody==='function')renderSetBody();}
+/* v3.11c AP 价表维护(录入/批量导入/删除,写 DB.apPrices 覆盖层+priceLog 留痕) */
+function apPriceAdd(){
+  const sku=(document.getElementById('ap_sku').value||'').trim();
+  const pv=+document.getElementById('ap_price').value;
+  if(!sku){alert('请填款号（与商品库款号一致）');return;}
+  if(!(pv>0)){alert('价格须为正数');return;}
+  DB.apPrices=DB.apPrices||{};
+  const dup=DB.apPrices[sku];
+  if(dup!=null&&!confirm('款号 '+sku+' 已有 AP 价 '+dup+'，覆盖为 '+pv+'？'))return;
+  DB.apPrices[sku]=pv;
+  if(!DB.priceLog)DB.priceLog=[];
+  DB.priceLog.push({at:new Date().toISOString(),sku:sku,from:(dup==null?'(新增)':dup),to:pv});
+  save();renderSetBody();
+}
+function apPriceDel(sku){
+  if(!confirm('删除 '+sku+' 的 AP 价？'))return;
+  DB.apPrices=DB.apPrices||{};
+  delete DB.apPrices[sku];
+  if(!DB.priceLog)DB.priceLog=[];
+  DB.priceLog.push({at:new Date().toISOString(),sku:sku,from:'(删除)',to:null});
+  save();renderSetBody();
+}
+function apPriceImport(){
+  const ta=document.getElementById('ap_paste');
+  const txt=(ta&&ta.value||'').trim();
+  if(!txt){alert('请先粘贴内容：每行「款号 + Tab + 价格」（可直接从 Excel/飞书 复制两列）');return;}
+  let ok=0;const fail=[];
+  DB.apPrices=DB.apPrices||{};
+  txt.split(/\r?\n/).forEach(function(line){
+    const t=line.trim();if(!t)return;
+    const m=t.split(/[\t,，;；]+/);
+    if(m.length<2){fail.push(t);return;}
+    const sku=m[0].trim(),pv=+String(m[1]).trim();
+    if(!sku||!(pv>0)){fail.push(t);return;}
+    DB.apPrices[sku]=pv;ok++;
+  });
+  save();renderSetBody();
+  alert('导入完成：成功 '+ok+' 条'+(fail.length?('，失败 '+fail.length+' 行（格式需为 款号+Tab+价格）：\n'+fail.slice(0,5).join('\n')):''));
+}
 function renderSetBody(){
   const b=document.getElementById('setBody');let h='';
   if(curTab==='party'){
@@ -4873,6 +4912,23 @@ if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="
 return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td><button class="btn" onclick="partyEditOn('consignee',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该收货人?'))delParty('consignee',${di})">删除</button></td></tr>`;}).join('')}
         </tbody></table>
         <div class="add"><input id="newParty_consignee" placeholder="+ 新增境外收货人"><button class="btn add" onclick="addParty('consignee')">添加</button></div>
+      </div>
+      <div class="cd">
+        <div class="hd"><div class="bar" style="background:#7C3AED"></div><p class="ttl">AP 价表</p><span class="cnt">${Object.keys(DB.apPrices||{}).length} 个 SKU · AP客户专属成本</span></div>
+        <div style="padding:10px 14px">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <tr style="color:#8a93a3"><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">款号</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">AP不含税价</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">现有价(对比)</th><th style="width:44px"></th></tr>
+            ${(Object.entries(DB.apPrices||{}).map(function(kv){const sku=kv[0],pv=kv[1];const sp=getSku(sku)||{};return `<tr><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${esc(sku)}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${pv}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6;color:#8a93a3">${sp.noTax!=null?String(sp.noTax):'(不在商品库)'}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6"><button class="btn del" onclick="apPriceDel('${esc(sku)}')">删</button></td></tr>`;}).join('')||'<tr><td colspan="4" style="padding:8px;color:#8a93a3">暂无——在下方录入或批量粘贴导入</td></tr>')}
+          </table>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+            <input id="ap_sku" placeholder="款号(与商品库一致)" style="width:200px">
+            <input id="ap_price" placeholder="不含税价 如8.2" style="width:120px">
+            <button class="btn add" onclick="apPriceAdd()">添加</button>
+          </div>
+          <textarea id="ap_paste" rows="3" placeholder="批量导入：每行「款号+Tab+价格」，可直接从 Excel/飞书 复制两列粘贴" style="width:100%;margin-top:8px;font-size:12px"></textarea>
+          <button class="btn" onclick="apPriceImport()" style="margin-top:6px">解析导入</button>
+          <div style="font-size:11px;color:#8a93a3;margin-top:6px">价格存本地覆盖层(DB.apPrices)，点「发布共享配置」后全员同步；AP客户草单 申报价=AP价/(1-毛利率)，缺价行拦截不出单</div>
+        </div>
       </div>
       <div class="cd">
         <div class="hd"><div class="bar" style="background:#D85A30"></div><p class="ttl">银行账户</p><span class="cnt">${(DB.bankAccounts||[]).length} 个 · 归属+币种自动匹配${bankEdit?' · 编辑中(未保存)':''}</span>${bankEdit?'<button class="btn add" onclick="bankEditSave()">保存</button> <button class="btn" onclick="bankEditCancel()">取消</button>':'<button class="btn" onclick="bankEditOn()">编辑</button>'}</div>
