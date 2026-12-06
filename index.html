@@ -971,7 +971,11 @@ function priceOf(s,consignee){
     return {cost:decRound(raw,4),decl:decRound(raw/(1-rate),4),tax:decRound(raw*1.13,4),set:set,rate:rate,src:'ap_prices',missing:false};
   }
   const noTax=+s.noTax||0;
-  return {cost:(s.noTax||0),decl:noTax?declPrice(s):0,tax:+s.tax||0,set:'D',rate:rate,src:'sku_bulk',missing:false};   /* v3.11b2 cost 保留原始类型(s.noTax||0与旧buildRawLines逐字节一致——A组预演抓到+号强转类型差异) */
+  return {cost:(s.noTax||0),decl:noTax?declPrice(s):0,tax:+s.tax||0,set:'D',rate:rate,src:'sku_bulk',missing:false};   /* v3.11b2 cost 保留原始类型(s.noTax||0与旧buildRawLines逐字节一致——A组预演抓到+号强转类型差异) */
+/* v3.11j 字段契约: priceOf 返回键 → 草单行字段,以及 mergeLines 从价格派生的监控字段。
+   铁律: 任何新增价格/策略字段必须同时登记此表与同步点,否则 regress_all.js 契约哨兵 FAIL。 */
+const PRICE_OF_FIELDS={cost:'cost',decl:'decl',tax:'tax',set:'_priceSetId',rate:'_rate',src:'_priceSrc',missing:'_apMissing'};
+const PRICE_DERIVED_FIELDS=['costMaxNoTax','_costNoLib','_taxNoMatch'];   /* mergeLines M0/归并两分支均从 cost/matched 派生,B9/B11 监控消费 */
 }
 /* ── 行高自适应(2026-09-11 用户确认方案A): 按内容计算行高, 只增不减, 不碰任何文字/数据/合并/列宽/A4打印设置 ──
    hpt = max(现值, 行数*字号*1.35 + 2.85); 行数 = Σ每段 ceil(文字占宽/每行可用宽);
@@ -2043,8 +2047,10 @@ function reapplyPricePolicy(did,skipConfirm){
   if(d.rawLines&&d.lines&&d.lines.length){
     if(d.lines.length===d.rawLines.length){
       d.lines.forEach((line,i)=>{const src=d.rawLines[i];
-        line.decl=src.decl;line.cost=src.cost;line.tax=src.tax;line._priceSetId=src._priceSetId;line._rate=src._rate;
-        line._priceSrc=src._priceSrc;line._apMissing=src._apMissing;line.costMaxNoTax=+src.cost||0;});
+        Object.keys(PRICE_OF_FIELDS).forEach(k=>{line[PRICE_OF_FIELDS[k]]=src[PRICE_OF_FIELDS[k]];});   /* v3.11j 契约遍历: 新增字段登记一次即全链同步 */
+        line.costMaxNoTax=+line.cost||0;
+        line._costNoLib=(line.matched&&!(+line.cost>0))?1:0;   /* 与 mergeLines M0 分支同口径 */
+        line._taxNoMatch=line.matched?0:1;});
     }else{
       const _old=d.lines.slice();
       const _new=mergeLines(d.rawLines,d.mergeMode||'M0',d.mergeSup!==false);
