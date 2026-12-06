@@ -4811,11 +4811,11 @@ function blDel(i){if(!confirm('删除该黑名单项？删除后相关供应商�
 function apPriceAdd(){
   const sku=(document.getElementById('ap_sku').value||'').trim();
   const pv=+document.getElementById('ap_price').value;
-  if(!sku){alert('请填款号（与商品库款号一致）');return;}
+  if(!sku){alert('请填SKU（与商品库一致）');return;}
   if(!(pv>0)){alert('价格须为正数');return;}
   DB.apPrices=DB.apPrices||{};
   const dup=DB.apPrices[sku];
-  if(dup!=null&&!confirm('款号 '+sku+' 已有 AP 价 '+dup+'，覆盖为 '+pv+'？'))return;
+  if(dup!=null&&!confirm('SKU '+sku+' 已有 AP 价 '+dup+'，覆盖为 '+pv+'？'))return;
   DB.apPrices[sku]=pv;
   if(!DB.priceLog)DB.priceLog=[];
   DB.priceLog.push({at:new Date().toISOString(),sku:sku,from:(dup==null?'(新增)':dup),to:pv});
@@ -4844,7 +4844,7 @@ function apPriceImport(){
     DB.apPrices[sku]=pv;ok++;
   });
   save();renderSetBody();
-  alert('导入完成：成功 '+ok+' 条'+(fail.length?('，失败 '+fail.length+' 行（格式需为 款号+Tab+价格）：\n'+fail.slice(0,5).join('\n')):''));
+  alert('导入完成：成功 '+ok+' 条'+(fail.length?('，失败 '+fail.length+' 行（格式需为 SKU+Tab+价格）：\n'+fail.slice(0,5).join('\n')):''));
 }
 function renderSetBody(){
   const b=document.getElementById('setBody');let h='';
@@ -4945,15 +4945,15 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
         <div class="hd"><div class="bar" style="background:#7C3AED"></div><p class="ttl">AP 价表</p><span class="cnt">${Object.keys(Object.assign({},window.__AP_PRICES__||{},DB.apPrices||{})).length} 个 SKU · AP客户专属成本</span></div>
         <div style="padding:10px 14px">
           <table style="width:100%;border-collapse:collapse;font-size:12px">
-            <tr style="color:#8a93a3"><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">款号</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">AP不含税价</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">现有价(对比)</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">来源</th><th style="width:44px"></th></tr>
+            <tr style="color:#8a93a3"><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">SKU</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">AP不含税价</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">现有价(对比)</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">来源</th><th style="width:44px"></th></tr>
             ${(function(){const _m=Object.assign({},window.__AP_PRICES__||{},DB.apPrices||{});const _ks=Object.keys(_m);return _ks.length?_ks.map(function(sku){const pv=_m[sku];const src=((DB.apPrices||{})[sku]!==undefined)?'本地':'文件基线';const sp=getSku(sku)||{};return `<tr><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${esc(sku)}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${pv}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6;color:#8a93a3">${sp.noTax!=null?String(sp.noTax):'(不在商品库)'}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6;font-size:11px;color:#8a93a3">${src}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${src==='本地'?'<button class="btn del" onclick="apPriceDel(\''+esc(sku)+'\')">删</button>':'<span style="color:#c0c6d0">—</span>'}</td></tr>`;}).join(''):'<tr><td colspan="5" style="padding:8px;color:#8a93a3">暂无——在下方录入或批量粘贴导入</td></tr>';})()}   /* v3.11e 合并视图: 文件基线+本地覆盖层(本地优先),文件条目只读 */
           </table>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
-            <input id="ap_sku" placeholder="款号(与商品库一致)" style="width:200px">
+            <input id="ap_sku" placeholder="SKU(与商品库一致)" style="width:200px">
             <input id="ap_price" placeholder="不含税价 如8.2" style="width:120px">
             <button class="btn add" onclick="apPriceAdd()">添加</button>
           </div>
-          <textarea id="ap_paste" rows="3" placeholder="批量导入：每行「款号+Tab+价格」，可直接从 Excel/飞书 复制两列粘贴" style="width:100%;margin-top:8px;font-size:12px"></textarea>
+          <textarea id="ap_paste" rows="3" placeholder="批量导入：每行「SKU+Tab+价格」，可直接从 Excel/飞书 复制两列粘贴" style="width:100%;margin-top:8px;font-size:12px"></textarea>
           <button class="btn" onclick="apPriceImport()" style="margin-top:6px">解析导入</button>
           <div style="font-size:11px;color:#8a93a3;margin-top:6px">申报价公式：不含税成本 ÷ (1-毛利率)，毛利率在「境外收货人」编辑行按客户配置（D体系跟随全局「售价公式」设置）；价格存本地覆盖层(DB.apPrices)，点「发布共享配置」后全员同步；缺价行拦截不出单</div>
         </div>
