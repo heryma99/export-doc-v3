@@ -2038,6 +2038,20 @@ function reapplyPricePolicy(did,skipConfirm){
   if(!skipConfirm&&!confirm('将按当前价格策略重算 '+L.length+' 行的成本/申报价（不碰数量与重量；人工调整过的单价将被覆盖）。确认？'))return;
   L.forEach(l=>{const s=getSku(l.sku)||{};const _pp=priceOf(s,(d.header||{}).consignee);   /* v3.11b3 header缺失防御(全字段退化测试抓到) */
     l.decl=_pp.decl;l.cost=_pp.cost;l.tax=_pp.tax;l._priceSetId=_pp.set;l._rate=_pp.rate;l._priceSrc=_pp.src;l._apMissing=_pp.missing?1:0;});
+  /* v3.11i 同步显示/导出层: d.lines(由mergeLines(rawLines)生成)才是草单明细表与单据的数据源——
+     只改 rawLines 会「提示价格变化但屏幕/单据价格不变」(用户截图实证)。M0 1:1 按序同步;归并行重建并保留手改 HS。 */
+  if(d.rawLines&&d.lines&&d.lines.length){
+    if(d.lines.length===d.rawLines.length){
+      d.lines.forEach((line,i)=>{const src=d.rawLines[i];
+        line.decl=src.decl;line.cost=src.cost;line.tax=src.tax;line._priceSetId=src._priceSetId;line._rate=src._rate;
+        line._priceSrc=src._priceSrc;line._apMissing=src._apMissing;line.costMaxNoTax=+src.cost||0;});
+    }else{
+      const _old=d.lines.slice();
+      const _new=mergeLines(d.rawLines,d.mergeMode||'M0',d.mergeSup!==false);
+      _new.forEach((nl,i)=>{const ol=_old[i];if(ol&&ol.hs&&ol.hs!==nl.hs)nl.hs=ol.hs;});   /* 保留人工改过的 HS */
+      d.lines=_new;
+    }
+  }
   d.monitor=null;save();renderDrafts();
   const _miss=L.filter(l=>l._apMissing).length;
   alert(_miss?('重算完成，'+_miss+' 行 AP 缺价已拦截（该行不出单）——请到「AP 价表」补价后再点一次重算'):'重算完成');
