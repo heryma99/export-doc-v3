@@ -4454,7 +4454,7 @@ function batchDownloadMergedXlsx(){
 }
 
 /* ============== 设置中心 ============== */
-const TABS=[{k:'party',n:'主体信息维护'},{k:'sku',n:'商品库SKU(含HS)'},{k:'supmap',n:'供应商归集'},{k:'brand',n:'品牌类型映射'},{k:'pref',n:'享惠国别配置'},{k:'price',n:'售价公式'},{k:'mon',n:'监控规则'},{k:'tmpl',n:'模板管理'}];
+const TABS=[{k:'party',n:'主体信息维护'},{k:'sku',n:'商品库SKU(含HS)'},{k:'supmap',n:'供应商归集'},{k:'brand',n:'品牌类型映射'},{k:'pref',n:'享惠国别配置'},{k:'price',n:'售价公式'},{k:'apprice',n:'AP 价表'},{k:'mon',n:'监控规则'},{k:'tmpl',n:'模板管理'}];
 let curTab='party';
 let skuPage=1, skuSize=200, skuQ='', skuSup='';
 function esc(s){return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
@@ -4914,23 +4914,6 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
         <div class="add"><input id="newParty_consignee" placeholder="+ 新增境外收货人"><button class="btn add" onclick="addParty('consignee')">添加</button></div>
       </div>
       <div class="cd">
-        <div class="hd"><div class="bar" style="background:#7C3AED"></div><p class="ttl">AP 价表</p><span class="cnt">${Object.keys(DB.apPrices||{}).length} 个 SKU · AP客户专属成本</span></div>
-        <div style="padding:10px 14px">
-          <table style="width:100%;border-collapse:collapse;font-size:12px">
-            <tr style="color:#8a93a3"><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">款号</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">AP不含税价</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">现有价(对比)</th><th style="width:44px"></th></tr>
-            ${(Object.entries(DB.apPrices||{}).map(function(kv){const sku=kv[0],pv=kv[1];const sp=getSku(sku)||{};return `<tr><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${esc(sku)}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${pv}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6;color:#8a93a3">${sp.noTax!=null?String(sp.noTax):'(不在商品库)'}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6"><button class="btn del" onclick="apPriceDel('${esc(sku)}')">删</button></td></tr>`;}).join('')||'<tr><td colspan="4" style="padding:8px;color:#8a93a3">暂无——在下方录入或批量粘贴导入</td></tr>')}
-          </table>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
-            <input id="ap_sku" placeholder="款号(与商品库一致)" style="width:200px">
-            <input id="ap_price" placeholder="不含税价 如8.2" style="width:120px">
-            <button class="btn add" onclick="apPriceAdd()">添加</button>
-          </div>
-          <textarea id="ap_paste" rows="3" placeholder="批量导入：每行「款号+Tab+价格」，可直接从 Excel/飞书 复制两列粘贴" style="width:100%;margin-top:8px;font-size:12px"></textarea>
-          <button class="btn" onclick="apPriceImport()" style="margin-top:6px">解析导入</button>
-          <div style="font-size:11px;color:#8a93a3;margin-top:6px">价格存本地覆盖层(DB.apPrices)，点「发布共享配置」后全员同步；AP客户草单 申报价=AP价/(1-毛利率)，缺价行拦截不出单</div>
-        </div>
-      </div>
-      <div class="cd">
         <div class="hd"><div class="bar" style="background:#D85A30"></div><p class="ttl">银行账户</p><span class="cnt">${(DB.bankAccounts||[]).length} 个 · 归属+币种自动匹配${bankEdit?' · 编辑中(未保存)':''}</span>${bankEdit?'<button class="btn add" onclick="bankEditSave()">保存</button> <button class="btn" onclick="bankEditCancel()">取消</button>':'<button class="btn" onclick="bankEditOn()">编辑</button>'}</div>
         <div style="overflow-x:auto"><table style="border-collapse:collapse"><tr style="white-space:nowrap"><th style="padding:4px 8px">币种</th><th style="padding:4px 8px">付款方式</th><th style="padding:4px 8px">开户行</th><th style="padding:4px 8px">户名</th><th style="padding:4px 8px">开户行(繁)</th><th style="padding:4px 8px">户名(繁)</th><th style="padding:4px 8px">账号</th><th style="padding:4px 8px">归属(空=出口公司收款)</th><th style="padding:4px 8px">操作</th></tr><tbody>
           ${(DB.bankAccounts||[]).map((b,i)=>`<tr>
@@ -4956,6 +4939,25 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
       <div class="hint">主体行默认只读防误触：点「编辑」进入修改，「保存」生效（右下角提示 ✓ 已保存）/「取消」放弃；改名称会先确认并同步搬迁地址联系人档案。删除 = 本地移除 + 加入隐藏(云端项不会被拉回);「已隐藏」可随时恢复。统一社会信用代码/海关注册编码用于报关表头生产销售单位。</div>
     </div>`;
 
+  } else if(curTab==='apprice'){
+    h=`<div class="erp">
+      <div class="cd">
+        <div class="hd"><div class="bar" style="background:#7C3AED"></div><p class="ttl">AP 价表</p><span class="cnt">${Object.keys(DB.apPrices||{}).length} 个 SKU · AP客户专属成本</span></div>
+        <div style="padding:10px 14px">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <tr style="color:#8a93a3"><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">款号</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">AP不含税价</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">现有价(对比)</th><th style="width:44px"></th></tr>
+            ${(Object.entries(DB.apPrices||{}).map(function(kv){const sku=kv[0],pv=kv[1];const sp=getSku(sku)||{};return `<tr><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${esc(sku)}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${pv}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6;color:#8a93a3">${sp.noTax!=null?String(sp.noTax):'(不在商品库)'}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6"><button class="btn del" onclick="apPriceDel('${esc(sku)}')">删</button></td></tr>`;}).join('')||'<tr><td colspan="4" style="padding:8px;color:#8a93a3">暂无——在下方录入或批量粘贴导入</td></tr>')}
+          </table>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+            <input id="ap_sku" placeholder="款号(与商品库一致)" style="width:200px">
+            <input id="ap_price" placeholder="不含税价 如8.2" style="width:120px">
+            <button class="btn add" onclick="apPriceAdd()">添加</button>
+          </div>
+          <textarea id="ap_paste" rows="3" placeholder="批量导入：每行「款号+Tab+价格」，可直接从 Excel/飞书 复制两列粘贴" style="width:100%;margin-top:8px;font-size:12px"></textarea>
+          <button class="btn" onclick="apPriceImport()" style="margin-top:6px">解析导入</button>
+          <div style="font-size:11px;color:#8a93a3;margin-top:6px">申报价公式：不含税成本 ÷ (1-毛利率)，毛利率在「境外收货人」编辑行按客户配置（D体系跟随全局「售价公式」设置）；价格存本地覆盖层(DB.apPrices)，点「发布共享配置」后全员同步；缺价行拦截不出单</div>
+        </div>
+      </div></div>`;
   } else if(curTab==='sku'){
     /* 供应商筛选选项(商品库全部二级去重) */
     const allList=skuList();
