@@ -4831,7 +4831,7 @@ function apPriceImport(){
   save();renderSetBody();
   alert('导入完成：成功 '+ok+' 条'+(fail.length?('，失败 '+fail.length+' 行（格式需为 SKU+Tab+价格）：\n'+fail.slice(0,5).join('\n')):''));
 }
-/* v3.11f 客户定价规则表(售价公式页统一维护: 体系/毛利率,校验+二次确认+priceLog) */
+/* v3.11f/g 客户定价规则表(售价公式页统一维护: 体系/毛利率,校验+二次确认+priceLog;清空保存=恢复跟随全局) */
 function custPriceSave(idx){
   const name=(DB.parties.consignees||[])[idx];if(!name)return;
   const ps=(document.getElementById('cps_'+idx)||{value:'D'}).value;
@@ -4846,14 +4846,23 @@ function custPriceSave(idx){
     if(!confirm('客户「'+name+'」将切换价格体系 '+oldPs+' → '+ps+'，影响 '+cnt+' 张未锁定草单（切后请点草单「重算价格」生效）。确认？'))return;
     if(!DB.priceLog)DB.priceLog=[];
     DB.priceLog.push({at:new Date().toISOString(),cust:name,from:oldPs,to:ps,rate:hasRate?rt:null});
+  } else if(!hasRate&&oldRate!=null){
+    if(!confirm('客户「'+name+'」将清除独立毛利率('+oldRate+')，恢复跟随全局（当前 '+DB.price.rate+'）。确认？'))return;
   } else if(hasRate&&rt!==oldRate){
     if(!DB.priceLog)DB.priceLog=[];
     DB.priceLog.push({at:new Date().toISOString(),cust:name,from:(oldRate==null?'(默认)':oldRate),to:rt});
   }
   setPartyProfile(name,'priceSetId',ps);
   if(hasRate)setPartyProfile(name,'rate',rt);
+  else if(oldRate!=null){
+    setPartyProfile(name,'rate',null);
+    if(!DB.priceLog)DB.priceLog=[];
+    DB.priceLog.push({at:new Date().toISOString(),cust:name,from:oldRate,to:'(恢复全局)'});
+  }
   save();renderSetBody();
-  alert('已保存：'+name+' → '+ps+(hasRate?(' · 毛利率 '+Math.round(rt*100)+'%'):'（毛利率维持原值）')+'；已有草单如需生效请点草单「重算价格」');
+  alert(!hasRate&&oldRate!=null
+    ?('已保存：'+name+' 恢复跟随全局毛利率（当前 '+DB.price.rate+'）；已有草单如需生效请点草单「重算价格」')
+    :('已保存：'+name+' → '+ps+(hasRate?(' · 毛利率 '+Math.round(rt*100)+'%'):'')+'；已有草单如需生效请点草单「重算价格」'));
 }
 function renderSetBody(){
   const b=document.getElementById('setBody');let h='';
@@ -5076,7 +5085,7 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
             ${(DB.parties.consignees||[]).map(function(s,ci){if(!s||!s.trim())return '';const p=partyProfile(s);const ps=p.priceSetId||'D';const rt=p.rate;const di=(DB.parties.consignees||[]).indexOf(s);
       return `<tr><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6">${esc(s)}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6"><select id="cps_${di}"><option value="D" ${ps==='D'?'selected':''}>D（现有价）</option><option value="AP" ${ps==='AP'?'selected':''}>AP（AP专属价）</option></select></td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6"><input id="crt_${di}" value="${rt!=null?rt:''}" placeholder="默认=全局" style="width:80px"></td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6;color:#8a93a3;font-size:11px">${ps==='AP'?(rt!=null?('AP价/(1-'+rt+')'):'AP价/(1-默认0.2)'):'现有成本/(1-'+(rt!=null?rt:'全局')+')'}</td><td style="padding:4px 8px;border-bottom:1px solid #f0f2f6"><button class="btn" onclick="custPriceSave(${di})">保存</button></td></tr>`;}).join('')}
           </table>
-          <div style="font-size:11px;color:#8a93a3;margin-top:6px">未配置的客户=D 体系+全局毛利率（上方输入框）；AP 体系取「AP 价表」页签的价格；缺价行拦截不出单；改动留痕 priceLog</div>
+          <div style="font-size:11px;color:#8a93a3;margin-top:6px">未配置的客户=D 体系+全局毛利率（上方输入框）；AP 体系取「AP 价表」页签的价格；缺价行拦截不出单；改动留痕 priceLog；清空毛利率保存=恢复跟随全局（弹确认）</div>
         </div>
       </div><div class="row"><div class="field"><label>毛利率（默认 0.20）</label><input value="${DB.price.rate}" onchange="DB.price.rate=+this.value;save();renderSetBody();renderDrafts();"></div>
       <div class="field"><label>美元汇率（换汇成本核用）</label><input value="${DB.price.exch}" onchange="DB.price.exch=+this.value;save();"></div></div>
