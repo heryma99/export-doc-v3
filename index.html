@@ -958,6 +958,10 @@ function decRound(x,dp){
 }
 const declPrice=c=>decRound(c.noTax/(1-PRICE_RATE()),4);
 /* v3.11 客户定价体系: 唯一取价入口(铁律: 无分支无回落; D体系=现有路径逐字节等价) */
+/* v3.11j 字段契约: priceOf 返回键 → 草单行字段,以及 mergeLines 从价格派生的监控字段。
+   铁律: 任何新增价格/策略字段必须同时登记此表与同步点,否则 regress_all.js 契约哨兵 FAIL。 */
+const PRICE_OF_FIELDS={cost:'cost',decl:'decl',tax:'tax',set:'_priceSetId',rate:'_rate',src:'_priceSrc',missing:'_apMissing'};
+const PRICE_DERIVED_FIELDS=['costMaxNoTax','_costNoLib','_taxNoMatch'];   /* mergeLines M0/归并两分支均从 cost/matched 派生,B9/B11 监控消费 */
 function priceOf(s,consignee){
   const prof=(consignee&&partyProfile(consignee))||{};
   const set=prof.priceSetId||'D';
@@ -972,10 +976,6 @@ function priceOf(s,consignee){
   }
   const noTax=+s.noTax||0;
   return {cost:(s.noTax||0),decl:noTax?declPrice(s):0,tax:+s.tax||0,set:'D',rate:rate,src:'sku_bulk',missing:false};   /* v3.11b2 cost 保留原始类型(s.noTax||0与旧buildRawLines逐字节一致——A组预演抓到+号强转类型差异) */
-/* v3.11j 字段契约: priceOf 返回键 → 草单行字段,以及 mergeLines 从价格派生的监控字段。
-   铁律: 任何新增价格/策略字段必须同时登记此表与同步点,否则 regress_all.js 契约哨兵 FAIL。 */
-const PRICE_OF_FIELDS={cost:'cost',decl:'decl',tax:'tax',set:'_priceSetId',rate:'_rate',src:'_priceSrc',missing:'_apMissing'};
-const PRICE_DERIVED_FIELDS=['costMaxNoTax','_costNoLib','_taxNoMatch'];   /* mergeLines M0/归并两分支均从 cost/matched 派生,B9/B11 监控消费 */
 }
 /* ── 行高自适应(2026-09-11 用户确认方案A): 按内容计算行高, 只增不减, 不碰任何文字/数据/合并/列宽/A4打印设置 ──
    hpt = max(现值, 行数*字号*1.35 + 2.85); 行数 = Σ每段 ceil(文字占宽/每行可用宽);
