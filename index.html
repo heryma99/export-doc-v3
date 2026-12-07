@@ -5238,7 +5238,8 @@ function mergeSharedCfg(cfg){
   if(cfg.parties&&cfg.parties.shippers){
     const lp=DB.parties;
     DB.parties=Object.assign({},lp,cfg.parties);
-    /* v2.18：profiles/codes 属「本地优先」对象 —— 先还原本地，云端稍后只补缺（修复：本地维护未发布的地址联系人被云端拉取覆盖丢失） */
+    /* v3.11n 云端优先(用户选B): 先还原本地对象,随后云端整表覆盖——维护人发布即全员生效;
+       代价=本地未发布的主体档案改动会被云端覆盖(已知取舍,勿在本地改主体,改完就发布) */
     DB.parties.profiles=lp.profiles||{};DB.parties.codes=lp.codes||{};
     /* 数组类(发货人/收货人/币种)做并集去重：云端与本地新增都保留，避免拉取覆盖掉本地刚维护的项 */
     ['shippers','consignees','currencyList'].forEach(k=>{
@@ -5251,8 +5252,8 @@ function mergeSharedCfg(cfg){
   if(cfg.supplierMap)DB.supplierMap=Object.assign({},cfg.supplierMap,DB.supplierMap);
   if(Array.isArray(cfg.tier1Suppliers)&&cfg.tier1Suppliers.length)DB.tier1Suppliers=union(DB.tier1Suppliers,cfg.tier1Suppliers);
   if(cfg.tier1Profiles)DB.tier1Profiles=Object.assign({},cfg.tier1Profiles,DB.tier1Profiles);
-  if(cfg.parties&&cfg.parties.profiles)DB.parties.profiles=Object.assign({},cfg.parties.profiles,DB.parties.profiles);
-  if(cfg.parties&&cfg.parties.codes)DB.parties.codes=Object.assign({},cfg.parties.codes,DB.parties.codes);
+  if(cfg.parties&&cfg.parties.profiles)DB.parties.profiles=Object.assign({},DB.parties.profiles,cfg.parties.profiles);   /* v3.11n 云端优先: 云端覆盖本地旧档案 */
+  if(cfg.parties&&cfg.parties.codes)DB.parties.codes=Object.assign({},DB.parties.codes,cfg.parties.codes);   /* v3.11n 云端优先 */
   if(Array.isArray(cfg.extraSup2)&&cfg.extraSup2.length)DB.extraSup2=union(DB.extraSup2,cfg.extraSup2);
   if(Array.isArray(cfg.hiddenParties))DB.hiddenParties=union(DB.hiddenParties,cfg.hiddenParties);
   if(Array.isArray(cfg.hiddenSup2))DB.hiddenSup2=union(DB.hiddenSup2,cfg.hiddenSup2);
