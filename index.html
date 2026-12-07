@@ -956,7 +956,6 @@ function decRound(x,dp){
   } else r=Math.round(scaled);
   return neg? -(r/m) : r/m;
 }
-const declPrice=c=>decRound(c.noTax/(1-PRICE_RATE()),4);
 /* v3.11 客户定价体系: 唯一取价入口(铁律: 无分支无回落; D体系=现有路径逐字节等价) */
 /* v3.11j 字段契约: priceOf 返回键 → 草单行字段,以及 mergeLines 从价格派生的监控字段。
    铁律: 任何新增价格/策略字段必须同时登记此表与同步点,否则 regress_all.js 契约哨兵 FAIL。 */
@@ -975,7 +974,7 @@ function priceOf(s,consignee){
     return {cost:decRound(raw,4),decl:decRound(raw/(1-rate),4),tax:decRound(raw*1.13,4),set:set,rate:rate,src:'ap_prices',missing:false};
   }
   const noTax=+s.noTax||0;
-  /* v3.11m decl 用本函数算出的rate(客户专属或全局),不能调declPrice(s)——它内部固定读DB.price.rate会覆盖客户专属毛利率(用户实证两D客户切换重算不变) */
+  /* v3.11m decl 必须用本函数算出的 rate(客户专属或全局),不得再走固定读全局 DB.price.rate 的旧公式(用户实证两D客户切换重算不变) */
   return {cost:(s.noTax||0),decl:noTax?decRound(noTax/(1-rate),4):0,tax:+s.tax||0,set:'D',rate:rate,src:'sku_bulk',missing:false};   /* cost保留原始类型(s.noTax||0)与旧buildRawLines逐字节一致 */
 }
 /* ── 行高自适应(2026-09-11 用户确认方案A): 按内容计算行高, 只增不减, 不碰任何文字/数据/合并/列宽/A4打印设置 ──
