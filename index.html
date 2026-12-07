@@ -1918,7 +1918,18 @@ function renderDrafts(){
   const h=`<div class="row" style="margin-bottom:10px">
     <div class="field"><label>境内发货人</label><select onchange="setHeader('${d.id}','shipper',this.value)">${optStr(DB.parties.shippers,H.shipper)}</select></div>
     <div class="field"><label>采购主体(采购合同采购方)</label><select onchange="setHeader('${d.id}','buyer',this.value)">${optStr(Array.from(new Set([].concat(DB.buyerParties||[],DB.parties.shippers||[],[H.buyer||H.shipper]).filter(Boolean))),H.buyer||H.shipper)}</select></div>
-    <div class="field"><label>境外收货人</label><select onchange="setHeader('${d.id}','consignee',this.value);reapplyPricePolicyAfter('${d.id}')">${optStr(DB.parties.consignees,H.consignee)}</select>${(function(){try{const _ps=(partyProfile((H||{}).consignee)||{}).priceSetId;if(_ps&&_ps!=='D'){const _L=(d&&d.rawLines)||(d&&d.lines)||[];if(!_L.length)return '';const _r=(_L.find(l=>l._rate)||{})._rate;return '<span style="font-size:11px;color:#1a7f4e;background:#eaf6ef;border-radius:6px;padding:3px 8px;margin-left:6px;display:inline-block">价格体系：'+_ps+(_r!=null?(' · 毛利率 '+Math.round(_r*100)+'%'):'')+'</span>';}}catch(e){}return '';})()}   /* v3.11b3 标签表达式防御加固: H/d缺失不抛错+无明细行不显示(补测抓到) */</div>
+    <div class="field"><label>境外收货人</label><select onchange="setHeader('${d.id}','consignee',this.value);reapplyPricePolicyAfter('${d.id}')">${optStr(DB.parties.consignees,H.consignee)}</select>${(function(){try{
+  const _p=partyProfile((H||{}).consignee)||{};
+  const _ps=_p.priceSetId||'D';
+  const _L=(d&&d.rawLines)||(d&&d.lines)||[];
+  if(!_L.length)return '';
+  const _own=(_p.rate!=null&&_p.rate!=='');
+  const _r=_own?+_p.rate:(+DB.price.rate||0.2);
+  const _isAP=(_ps==='AP');
+  const _color=_isAP?'#1a7f4e':'#5b6472';
+  const _bg=_isAP?'#eaf6ef':'#eef0f4';
+  return '<span style="font-size:11px;color:'+_color+';background:'+_bg+';border-radius:6px;padding:3px 8px;margin-left:6px;display:inline-block">价格体系：'+_ps+' · 毛利率 '+Math.round(_r*100)+'%'+(_isAP?'':'（'+(_own?'专属':'全局')+'）')+'</span>';
+}catch(e){}return '';})()}</div>
     <div class="field"><label>生产销售单位(=发货人)</label><input value="${H.prodUnit}" disabled style="color:var(--mut)"></div>
     <div class="field"><label>贸易方式</label><select onchange="setHeader('${d.id}','tradeMode',this.value)">${opt(CODE.tradeMode,H.tradeMode.split(' ')[0])}</select></div>
     <div class="field"><label>运输方式 ☑ ${H.transMode}</label><select onchange="setHeader('${d.id}','transMode',this.value)">${opt(CODE.trans,H.transMode.split(' ')[0])}</select></div>
