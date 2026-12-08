@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261207：AP客户定价体系(客户定价规则表/AP价表/缺价拦截/自动重算) / mergeLines字段契约M0~M7全验证 / 批量导入支持空格或Tab分隔</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261208：AP客户定价体系(客户规则表/AP价表/缺价拦截/自动重算) / mergeLines字段契约M0~M7全验证 / 导出SKU与AP价表(当前页+全库) / 测试台真实作用域加载器</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -4575,6 +4575,40 @@ function fmtDateCN(s){if(!s)return '';const m=String(s).match(/^(\d{4})-(\d{1,2}
 function skuList(){const b=window.__SKU_BULK__||[];if(b.length){const have=new Set(b.map(x=>x.sku));return b.concat((DB.sku||[]).filter(x=>!have.has(x.sku)));}return DB.sku||[];}
 function skuMerged(sku){const b=skuList().find(x=>x&&x.sku===sku);const ov=DB.skuOverride&&DB.skuOverride[sku];return Object.assign({},b,ov);}
 /* 商品库表格单独渲染：搜索/翻页只刷新表格，不重建输入框(避免失焦跳出的BUG) */
+/* v3.11o 导出: 商品库SKU(当前页=筛选+分页切片; 全部=无条件全库) + AP价表(合并视图) */
+function exportSkuPage(all){
+  try{
+    const allList=skuList();
+    let list;
+    if(all){ list=allList; }   /* 导出全部=无条件全库(忽略搜索/供应商筛选) */
+    else{
+      const supFiltered=skuSup?allList.filter(x=>(x.supplier||x.factory||'')===skuSup):allList;
+      list=skuQ?supFiltered.filter(x=>{const q=skuQ.toLowerCase();return [x.sku,x.style,x.prodCode,x.nameFull,x.nameShort,x.cn,x.en,x.hs,x.brand].some(v=>v!=null&&String(v).toLowerCase().indexOf(q)>=0);}):supFiltered;
+      const start=(skuPage-1)*skuSize;
+      list=list.slice(start,start+skuSize);   /* 与屏幕同一切片口径 */
+    }
+    const aoa=[['款式编码','SKU','商品名称','商品简称','中文品名','英文品名','销售单价USD','不含税价CNY','含税价CNY','净重kg','海关编码','计量单位','品牌','材质','鞋底材质','用途','图片','分类','供应商(维护)','品牌类型(维护)']];
+    list.forEach(x=>{const m=skuMerged(x.sku);
+      aoa.push([m.style||'',m.sku||'',m.nameFull||'',m.nameShort||'',m.cn||'',m.en||'',m.usd||'',m.noTax||'',m.tax||'',m.gw||'',m.hs||'',m.unit||'',m.brand||'',m.mat||'',m.soleMat||'',m.use||'',m.img||'',m.cat||'',m.supplier||m.factory||'',m.brandType||'']);});
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'商品库SKU');
+    xlsDownload((all?('商品库SKU_全库_'+list.length+'行'):('商品库SKU_当前页_'+list.length+'行'))+'_'+today(),wb);
+  }catch(e){alert('商品库导出失败：'+e.message);}
+}
+function exportApPrices(){
+  try{
+    const m=Object.assign({},window.__AP_PRICES__||{},DB.apPrices||{});   /* 本地优先(与卡片合并视图同口径) */
+    const aoa=[['SKU','AP不含税价','现有价(对比)','来源']];
+    Object.keys(m).forEach(sku=>{
+      const sp=getSku(sku)||{};
+      const src=((DB.apPrices||{})[sku]!==undefined)?'本地':'文件基线';
+      aoa.push([sku,m[sku],sp.noTax!=null?sp.noTax:'',src]);
+    });
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'AP价表');
+    xlsDownload('AP价表_全部_'+(aoa.length-1)+'行_'+today(),wb);
+  }catch(e){alert('AP价表导出失败：'+e.message);}
+}
 function renderSkuTable(){
   const allList=skuList();
   /* 供应商筛选：skuSup 非空时只看该供应商(二级) */
@@ -4992,7 +5026,7 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
   } else if(curTab==='apprice'){
     h=`<div class="erp">
       <div class="cd">
-        <div class="hd"><div class="bar" style="background:#7C3AED"></div><p class="ttl">AP 价表</p><span class="cnt">${Object.keys(Object.assign({},window.__AP_PRICES__||{},DB.apPrices||{})).length} 个 SKU · AP客户专属成本</span></div>
+        <div class="hd"><div class="bar" style="background:#7C3AED"></div><p class="ttl">AP 价表</p><span class="cnt">${Object.keys(Object.assign({},window.__AP_PRICES__||{},DB.apPrices||{})).length} 个 SKU · AP客户专属成本</span><span style="flex:1"></span><button class="small" onclick="exportApPrices()">⬇ 导出当前页</button><button class="small" onclick="exportApPrices()">⬇ 导出全部</button></div>
         <div style="padding:10px 14px">
           <table style="width:100%;border-collapse:collapse;font-size:12px">
             <tr style="color:#8a93a3"><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">SKU</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">AP不含税价</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">现有价(对比)</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid #e5e9f0">来源</th><th style="width:44px"></th></tr>
@@ -5018,6 +5052,8 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
       <button class="small" onclick="upSkuFile()">⬆ 上传商品信息表(CSV/XLSX)</button>
       <button class="small" onclick="importBulk()">⬆ 导入商品库JSON</button>
       <button class="small" onclick="addSkuRow()">+ 新增行</button>
+      <button class="small" onclick="exportSkuPage(false)">⬇ 导出当前页</button>
+      <button class="small" onclick="exportSkuPage(true)">⬇ 导出全部</button>
       <span style="flex:1"></span>
       <label class="muted">每页</label><select class="small" onchange="skuSize=+this.value;skuPage=1;renderSkuTable()"><option ${skuSize===100?'selected':''}>100</option><option ${skuSize===200?'selected':''}>200</option><option ${skuSize===500?'selected':''}>500</option></select>
       <button class="small" onclick="if(skuPage>1){skuPage--;renderSkuTable()}">上一页</button>
