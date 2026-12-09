@@ -1,6 +1,6 @@
 {
   "_v": "export-doc-v3-config",
-  "_at": "2026-12-07T06:54:04.395Z",
+  "_at": "2026-12-09T04:15:39.051Z",
   "parties": {
     "shippers": [
       "井太兰(东莞)贸易有限公司",
@@ -45,12 +45,12 @@
         "contact": "馬金火",
         "email": "majinhuo@leading-trade.com",
         "priceSetId": "D",
-        "rate": 0.14
+        "rate": 0.2
       },
       "JW PEI AP LIMITED": {
         "addr": "UNIT 1102 11/F29 AUSTIN ROADTSIM SHA TSUI KL",
         "priceSetId": "AP",
-        "rate": 0.18,
+        "rate": 0.2,
         "contact": "徐可悅",
         "contactS": "",
         "tel": "",
@@ -66,7 +66,7 @@
         "contact": "徐芳芳",
         "email": "product@soyamagroup.com",
         "priceSetId": "D",
-        "rate": null
+        "rate": 0.15
       },
       "深圳祥拓国际贸易有限公司": {
         "addr": "深圳市南山区粤海街道科技园社区科苑路6号科技园工业大厦E658",
@@ -141,7 +141,7 @@
     "JW PEI": "4"
   },
   "price": {
-    "rate": 0.2,
+    "rate": 0.15,
     "exch": 6.8
   },
   "apPrices": {
