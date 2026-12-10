@@ -1,6 +1,6 @@
 {
   "_v": "export-doc-v3-config",
-  "_at": "2026-12-10T08:29:25.491Z",
+  "_at": "2026-12-10T08:32:41.272Z",
   "parties": {
     "shippers": [
       "井太兰(东莞)贸易有限公司",
@@ -111,7 +111,8 @@
       "originName": "广州其他",
       "tel": "/",
       "phone": "/",
-      "shr": "黄新娣"
+      "shr": "黄新娣",
+      "vatType": "gen"
     },
     "Lo Monte International Limited": {
       "addr": "广州",
