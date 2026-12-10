@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261210：纳税人身份口径+UI未维护态+黑名单默认项删除修复（墓碑同步全员）</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261210：纳税人身份口径+黑名单删除修复+多供应商单据独立卡片（方案A）</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -3083,14 +3083,17 @@ function renderOut(){
         <button class="small" onclick="downloadDoc(${docI},${idx})">下载全部</button>
         ${o.type==='国内采购合同'?'<button class="small" onclick="downloadDocWord('+docI+','+idx+')">下载Word</button>':''}
         <button class="small xbtn" onclick="downloadDocXlsx(${docI},${idx})">下载EXCEL(工作簿)</button></div>`;
+      /* v3.11t 方案A: 组头保留整组按钮(上方),每份提升为独立顶层卡片+单份按钮 */
+      h+='</div>';
       dt.contracts.forEach((c,ci)=>{
         const one=renderOne(Object.assign({},dt,{contracts:[c]}));
         const _sub=o.type==='国内采购合同'?('采购金额 '+c.amount):('合计数量 '+c.qtyTotal);
-        h+=`<div style="border:1px dashed var(--line);border-radius:6px;padding:8px;margin:6px 0">
-          <div class="toolbar" style="margin:0 0 4px"><b>第${ci+1}份 · ${c.supplier}</b><span style="color:var(--mut);font-size:11px">${c.count}项 · ${_sub}${o.type==='入库单'?' · 入库单号 '+c.rkNo:''}</span></div>
-          <div style="max-height:150px;overflow:auto;border:1px solid var(--line);border-radius:4px;padding:6px;background:#fff;color:#111;font-size:11px">${one}</div></div>`;
+        h+=`<div class="docout" style="margin-bottom:10px">
+          <div class="toolbar" style="margin:0 0 6px"><b>${ci+1}/${dt.contracts.length} · ${o.type} · ${c.supplier}</b><span style="color:var(--mut);font-size:11px">${c.count}项 · ${_sub}${o.type==='入库单'?' · 入库单号 '+c.rkNo:''}</span><span style="flex:1"></span>
+            <button class="small" onclick="previewOne(${docI},${idx},${ci})">预览此份</button>
+            <button class="small" onclick="downloadOne(${docI},${idx},${ci})">下载此份</button></div>
+          <div style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:#111;font-size:11px">${one}</div></div>`;
       });
-      h+='</div>';
       return;
     }
     const preview=renderOne();
@@ -3315,6 +3318,28 @@ function renderCenter(){
   });
   h+='</tbody></table></div>';
   el.innerHTML=h;
+}
+/* v3.11t 单份预览/下载: 多供应商单据每份独立卡片用;只渲染/下载指定那份,不动原整组函数 */
+function previewOne(docI,idx,ci){
+  try{
+    const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),c=data.contracts[ci];
+    if(!c){alert('未找到该份单据');return;}
+    const _h=safeRender(o.type,Object.assign({},data,{contracts:[c]}));
+    document.getElementById('prevTitle').textContent=o.type+' · '+c.supplier;
+    document.getElementById('prevFrame').srcdoc=_h;
+    document.getElementById('prevModal').classList.add('open');
+    dcLog('gen',doc.dftId,o.type,'预览单份·'+c.supplier,_h);
+  }catch(e){alert('预览该份失败：'+e.message);}
+}
+function downloadOne(docI,idx,ci){
+  try{
+    const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),c=data.contracts[ci];
+    if(!c){alert('未找到该份单据');return;}
+    const _h=safeRender(o.type,Object.assign({},data,{contracts:[c]}));
+    const _no=c._no||exportNo(data);
+    dl(_no+'_'+o.type+'_'+c.supplier,_h);
+    dcLog('dl',doc.dftId,o.type,'单份·'+c.supplier,_h);
+  }catch(e){alert('下载该份失败：'+e.message);}
 }
 function previewDoc(docI,idx){_cur={doc:docI,idx};const doc=DB.docs[docI];const o=doc.out[idx];
   const data=buildData(doc);
