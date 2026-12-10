@@ -38,11 +38,11 @@
   .row{display:flex;gap:10px;flex-wrap:wrap}
   .field{flex:1;min-width:150px}
   .field label{display:block;color:var(--mut);font-size:11px;margin-bottom:3px}
-  .drawer{position:fixed;top:0;right:0;height:100%;width:1100px;max-width:96vw;background:var(--panel);border-left:1px solid var(--line);z-index:50;transform:translateX(100%);transition:transform .22s;display:flex;flex-direction:column}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:calc(100vw - 48px);max-width:none;background:var(--panel);border-left:1px solid var(--line);z-index:50;transform:translateX(100%);transition:transform .22s;display:flex;flex-direction:column}
   .drawer.open{transform:translateX(0)}
   .drawer .dh{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
   .drawer .dh h3{margin:0;font-size:14px}
-  .tabs{display:flex;flex-wrap:nowrap;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel2);overflow-x:auto;overflow-y:hidden}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel2);overflow-x:auto;overflow-y:hidden}
   .tabs button{flex:0 0 auto;white-space:nowrap}
   .tabs button{padding:5px 10px;border-radius:5px;white-space:nowrap}
   .tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -120,12 +120,12 @@
   .flow-stage{display:none}
   .flow-stage.show{display:block}
   /* ===== ERP 化设置中心主数据卡片 ===== */
-  .erp .cd{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
+  .erp .cd{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-x:auto;margin-bottom:14px}
   .erp .hd{display:flex;align-items:center;gap:10px;padding:11px 16px 9px;border-bottom:1px solid var(--line)}
   .erp .bar{width:4px;height:18px;border-radius:2px;flex:none}
   .erp .ttl{font-size:14px;font-weight:600;margin:0}
   .erp .cnt{font-size:11px;border-radius:10px;padding:1px 9px;background:var(--panel2);color:var(--mut)}
-  .erp table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .erp table{width:100%;border-collapse:collapse;table-layout:auto;min-width:100%}
   .erp th{text-align:left;font-size:12px;color:var(--mut);padding:7px 16px;border-bottom:1px solid var(--line);font-weight:600}
   .erp td{padding:6px 16px;font-size:13px;border-bottom:1px solid var(--line)}
   .erp tbody tr:nth-child(even){background:var(--panel2)}
@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261208：AP客户定价体系(客户规则表/AP价表/缺价拦截/自动重算) / mergeLines字段契约M0~M7全验证 / 导出SKU与AP价表(当前页+全库) / 测试台真实作用域加载器</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261210：设置中心铺满视口+字段自适应(纯CSS) / AP定价体系 / SKU与AP价表导出 / 测试台真实作用域加载器</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
