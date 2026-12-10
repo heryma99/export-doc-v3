@@ -1,6 +1,6 @@
 {
   "_v": "export-doc-v3-config",
-  "_at": "2026-12-10T08:14:20.016Z",
+  "_at": "2026-12-10T08:29:13.918Z",
   "parties": {
     "shippers": [
       "井太兰(东莞)贸易有限公司",
@@ -133,7 +133,9 @@
       "contact": "/",
       "tel": "/",
       "phone": "/",
-      "shr": "李博"
+      "shr": "李博",
+      "originCode": "44199 ",
+      "originName": "东莞"
     }
   },
   "extraSup2": [],
