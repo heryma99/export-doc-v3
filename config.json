@@ -1,6 +1,6 @@
 {
   "_v": "export-doc-v3-config",
-  "_at": "2026-12-10T09:04:17.370Z",
+  "_at": "2026-12-10T09:35:18.443Z",
   "parties": {
     "shippers": [
       "井太兰(东莞)贸易有限公司",
@@ -231,5 +231,9 @@
       "bankT": "中國銀行廣州民營科技園支行",
       "nameT": "廣州自衍空間科創有限公司"
     }
+  ],
+  "complianceBL": [],
+  "complianceBLDeleted": [
+    "贝蒙沃森"
   ]
 }
