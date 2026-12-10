@@ -1,6 +1,6 @@
 {
   "_v": "export-doc-v3-config",
-  "_at": "2026-12-09T06:53:22.089Z",
+  "_at": "2026-12-10T08:14:10.303Z",
   "parties": {
     "shippers": [
       "井太兰(东莞)贸易有限公司",
@@ -98,7 +98,8 @@
     "广州自衍空间科创有限公司",
     "Lo Monte International Limited",
     "INDIGO COLLECTIVE LIMITED",
-    "贝蒙沃森（深圳）商贸有限公司"
+    "贝蒙沃森（深圳）商贸有限公司",
+    "佳贺博旸(东莞)商贸有限公司"
   ],
   "tier1Profiles": {
     "广州自衍空间科创有限公司": {
@@ -123,6 +124,16 @@
     },
     "INDIGO COLLECTIVE LIMITED": {
       "vatType": "small"
+    },
+    "佳贺博旸(东莞)商贸有限公司": {
+      "vatType": "small",
+      "vatRate": "1",
+      "email": "/",
+      "addr": "广东省东莞市厚街镇恒通路6号3栋404室",
+      "contact": "/",
+      "tel": "/",
+      "phone": "/",
+      "shr": "李博"
     }
   },
   "extraSup2": [],
