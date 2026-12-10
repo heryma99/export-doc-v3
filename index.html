@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261210：纳税人身份口径+黑名单删除修复+多供应商单据独立卡片（方案A）</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261210：纳税人身份口径+黑名单删除修复+多供应商独立卡片（按钮置于卡片首行）</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -3089,9 +3089,8 @@ function renderOut(){
         const one=renderOne(Object.assign({},dt,{contracts:[c]}));
         const _sub=o.type==='国内采购合同'?('采购金额 '+c.amount):('合计数量 '+c.qtyTotal);
         h+=`<div class="docout" style="margin-bottom:10px">
-          <div class="toolbar" style="margin:0 0 6px"><b>${ci+1}/${dt.contracts.length} · ${o.type} · ${c.supplier}</b><span style="color:var(--mut);font-size:11px">${c.count}项 · ${_sub}${o.type==='入库单'?' · 入库单号 '+c.rkNo:''}</span><span style="flex:1"></span>
-            <button class="small" onclick="previewOne(${docI},${idx},${ci})">预览此份</button>
-            <button class="small" onclick="downloadOne(${docI},${idx},${ci})">下载此份</button></div>
+          <div class="toolbar" style="margin:0 0 6px"><button class="small" onclick="previewOne(${docI},${idx},${ci})">预览此份</button>
+            <button class="small" onclick="downloadOne(${docI},${idx},${ci})">下载此份</button><b style="margin-left:6px">${ci+1}/${dt.contracts.length} · ${o.type} · ${c.supplier}</b><span style="color:var(--mut);font-size:11px">${c.count}项 · ${_sub}${o.type==='入库单'?' · 入库单号 '+c.rkNo:''}</span></div>
           <div style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:#111;font-size:11px">${one}</div></div>`;
       });
       return;
