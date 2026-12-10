@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261210：纳税人身份显式未维护态+含税价统一口径（UI第三态防假维护/征收率1%3%/未维护阻断）</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261210：纳税人身份口径+UI未维护态+黑名单默认项删除修复（墓碑同步全员）</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -2299,7 +2299,11 @@ function exportRebate(){
    红线：系统只做隔离与标记，不提供任何灰色通道；货物去向由业务与税务顾问确认。 */
 const _BL_DEF=[{key:'贝蒙沃森',name:'贝蒙沃森（深圳）商贸有限公司',reason:'不合规供应商，禁止合规出口',date:'2026-10-22'}];
 function _ncNorm(s){return String(s||'').toLowerCase().replace(/\s+/g,'').replace(/（/g,'(').replace(/）/g,')');}
-function blList(){return ((DB.complianceBL&&DB.complianceBL.length)?DB.complianceBL:_BL_DEF).filter(x=>x&&x.key);}
+function blList(){
+  const _del=new Set(DB.complianceBLDeleted||[]);
+  const _base=(DB.complianceBL&&DB.complianceBL.length)?DB.complianceBL:_BL_DEF;
+  return _base.filter(x=>x&&x.key&&!_del.has(x.key));
+}
 function ncHitSupplier(sup){const t=_ncNorm(sup);if(!t)return null;const L=blList();for(let i=0;i<L.length;i++){if(t.indexOf(_ncNorm(L[i].key))>=0)return L[i];}return null;}
 function ncOfLine(l){
   if(!l)return null;
@@ -4811,7 +4815,7 @@ function buildSharedConfig(){
     buyerParties:DB.buyerParties||[],supplierMap:DB.supplierMap||{},tier1Suppliers:DB.tier1Suppliers||{},tier1Profiles:DB.tier1Profiles||{},extraSup2:DB.extraSup2||[],
     hiddenParties:DB.hiddenParties||[],hiddenSup2:DB.hiddenSup2||[],prefOverride:DB.prefOverride||{},prefHidden:DB.prefHidden||[],
     brandTypeMap:DB.brandTypeMap||{},price:DB.price||{},apPrices:DB.apPrices||{},hsLibOverride:DB.hsLibOverride||{},rebateOverride:DB.rebateOverride||{},
-    templates:DB.templates||{},skuOverride:DB.skuOverride||{},bankInfo:DB.bankInfo||{},bankAccounts:DB.bankAccounts||[]};
+    templates:DB.templates||{},skuOverride:DB.skuOverride||{},bankInfo:DB.bankInfo||{},bankAccounts:DB.bankAccounts||[],complianceBL:DB.complianceBL||[],complianceBLDeleted:DB.complianceBLDeleted||[]};
 }
 /* 导出共享配置(软件级全员共享那份)：维护人导出后交 WorkBuddy 推 GitHub config.json，其他人打开自动拉取 */
 function expSharedConfig(){
@@ -4875,7 +4879,16 @@ function blAdd(){
   (DB.complianceBL=DB.complianceBL||[]).push({name:n.trim(),key:k.trim(),reason:(rs||'').trim(),date:today()});
   save();if(typeof renderSetBody==='function')renderSetBody();
 }
-function blDel(i){if(!confirm('删除该黑名单项？删除后相关供应商恢复可合规出口。'))return;(DB.complianceBL=DB.complianceBL||[]).splice(i,1);save();if(typeof renderSetBody==='function')renderSetBody();}
+function blDel(i){
+  const item=blList()[i];if(!confirm('删除该黑名单项？删除后相关供应商恢复可合规出口。'))return;
+  if(item&&_BL_DEF.some(d=>d.key===item.key)){
+    /* 内置默认项: 记墓碑,否则blList回退默认表会"复活"(用户实证删除无效) */
+    (DB.complianceBLDeleted=DB.complianceBLDeleted||[]).push(item.key);
+  }else{
+    (DB.complianceBL=DB.complianceBL||[]).splice(i,1);
+  }
+  save();if(typeof renderSetBody==='function')renderSetBody();
+}
 /* v3.11c AP 价表维护(录入/批量导入/删除,写 DB.apPrices 覆盖层+priceLog 留痕) */
 function apPriceAdd(){
   const sku=(document.getElementById('ap_sku').value||'').trim();
@@ -5312,6 +5325,8 @@ function mergeSharedCfg(cfg){
   if(Array.isArray(cfg.extraSup2)&&cfg.extraSup2.length)DB.extraSup2=union(DB.extraSup2,cfg.extraSup2);
   if(Array.isArray(cfg.hiddenParties))DB.hiddenParties=union(DB.hiddenParties,cfg.hiddenParties);
   if(Array.isArray(cfg.hiddenSup2))DB.hiddenSup2=union(DB.hiddenSup2,cfg.hiddenSup2);
+  if(Array.isArray(cfg.complianceBL))DB.complianceBL=cfg.complianceBL.slice();   /* v3.11s 云端优先 */
+  if(Array.isArray(cfg.complianceBLDeleted))DB.complianceBLDeleted=cfg.complianceBLDeleted.slice();   /* 墓碑云端优先: 删除同步全员 */
   if(cfg.prefOverride)DB.prefOverride=Object.assign({},cfg.prefOverride,DB.prefOverride);
   if(Array.isArray(cfg.prefHidden))DB.prefHidden=union(DB.prefHidden,cfg.prefHidden);
   if(cfg.brandTypeMap)DB.brandTypeMap=Object.assign({},cfg.brandTypeMap,DB.brandTypeMap);
