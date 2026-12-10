@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261210：纳税人身份口径+黑名单删除修复+多供应商独立卡片（按钮置于卡片首行）</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261210：采购合同模板条款3税率动态化+乙方账户绑定阻断（requireAcctAll四路径）</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -346,6 +346,7 @@ async function stampPurchaseSheet(ws,tpl,items,pctx){
   ws.getCell(4,1).value='住所/注册地址：'+(pctx.aAddr||'');
   ws.getCell(4,4).value='住所/注册地址：'+(pctx.bAddr||'');
   ws.getCell(8,1).value='2.交易币种：'+(pctx.cur||'人民币（CNY）');
+  ws.getCell(tailStart,1).value='3.本合同价格为指定地点含税交货价，增值税'+(pctx.vatLabel||vatLabelOf(pctx.bName))+'，价格已涵盖包装费、运输费。未经双方书面补充约定，甲方对合同外的任何额外费用均有权拒绝支付。';   /* v3.11u 条款3动态化: 模板A23写死13%改按乙方身份(小规模=征收率1%/3%) */
   ws.getCell(tailStart+6,1).value='开户行：'+(pctx.acctBank||'');     /* src R29 */
   ws.getCell(tailStart+7,1).value='账号  ： '+(pctx.acctNo||'');        /* src R30 */
   ws.getCell(tailStart+10,1).value='1．交货时间：'+(pctx.deliveryDate||'')+' 前'; /* src R33 */
@@ -373,7 +374,8 @@ async function purchaseTplDownload(d,suffix){
     var ws=outWb.addWorksheet((typeof sheetName==='function'?sheetName('采购合同_'+c.supplier):('采购合同_'+(k+1))));
     var PB=c.purchaseB||{},PA=c.purchaseAcct||{};
     var items=(c.items||[]).map(function(l){ if(!requireVat(c.supplier))return {name:l.name,model:l.model,mat:l.mat||'',unit:l.unit||'个',qty:(+l.qty||0),up:'ERR',sub:'ERR'}; var up=vatPriceOf(c.supplier,l.cost); return {name:l.name,model:l.model,mat:l.mat||'',unit:l.unit||'个',qty:(+l.qty||0),up:up.toFixed(4),sub:decRound(up*(+l.qty||0),2).toFixed(2)}; });
-    var pctx={no:c._no,aName:aName,bName:c.supplier,aAddr:aAddr,bAddr:PB.addr||'',cur:curTxt,
+    if(!requireAcctAll(d))return;   /* v3.11u 账户未绑定阻断 */
+    var pctx={no:c._no,aName:aName,bName:c.supplier,aAddr:aAddr,bAddr:PB.addr||'',cur:curTxt,vatLabel:vatLabelOf(c.supplier),
       deliveryDate:(typeof fmtDateCN==='function')?fmtDateCN(H.pdeliveryDate)||'':(H.pdeliveryDate||''),
       deliveryPlace:H.deliveryPlace||cleanDeliveryPlace((function(){const _pp=partyProfile(H.shipper||'')||{};return _pp.deliveryAddr||_pp.addr||'';})()),acctBank:PA.bank||'',acctNo:PA.no||'',
       signDate:((typeof fmtDateCN==='function')?fmtDateCN(H.signDate):(H.signDate||'')),       psignDate:((typeof fmtDateCN==='function')?fmtDateCN(H.pSignDate||H.signDate):(H.pSignDate||H.signDate||''))};
@@ -580,6 +582,14 @@ function requireVat(supplier){
     return null;
   }
   return vatOf(nm);
+}
+/* v3.11u 乙方账户绑定检查: 采购合同出单前,每家一级供应商必须绑定自己的账户,禁止静默回退取他人账户 */
+function requireAcctAll(d){
+  var miss=(d.contracts||[]).filter(function(c){
+    return !(DB.bankAccounts||[]).some(function(a){return String(a.owner||'').trim()===String(c.supplier||'').trim();});
+  }).map(function(c){return c.supplier;});
+  if(miss.length){alert('以下供应商未绑定银行账户，请到 设置→银行账户维护 新增(owner=供应商名)并发布后再出单：\n'+miss.join('\n'));return false;}
+  return true;
 }
 function vatLabelOf(supplier){
   const v=vatOf(consolidatedSupplier(supplier||''));
@@ -3349,7 +3359,7 @@ function previewDoc(docI,idx){_cur={doc:docI,idx};const doc=DB.docs[docI];const 
   dcLog('gen',doc.dftId,o.type,'预览',_h);}
 function closePrev(){document.getElementById('prevModal').classList.remove('open');}
 function downloadDoc(docI,idx){const doc=DB.docs[docI];const o=doc.out[idx];const data=buildData(doc);
-  if(o.type==='国内采购合同'){var _first='';data.contracts.forEach(c=>{const one=safeRender(o.type,data,{contracts:[c]});if(!_first)_first=one;dl((c._no||exportNo(d))+'_采购合同_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'Word×'+data.contracts.length,_first);return;}
+  if(o.type==='国内采购合同'){if(!requireAcctAll(data))return;var _first='';data.contracts.forEach(c=>{const one=safeRender(o.type,data,{contracts:[c]});if(!_first)_first=one;dl((c._no||exportNo(d))+'_采购合同_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'Word×'+data.contracts.length,_first);return;}
   /* 送货单/入库单/供应商报价单（v2.25）：每家一级供应商一份，文件名带供应商 */
   if(o.type==='供应商报价单'||o.type==='询价单'){var _fq='';data.contracts.forEach((c,ci)=>{const one=safeRender(o.type,data,{contracts:[c]});if(!_fq)_fq=one;dl(o.type==='询价单'?(docLabel(o.type)+'_'+(data.contracts.length>1?(ci+1)+'_':'')+dtStamp()):(o.type+'_'+supShort(c.supplier)+'_'+dtStamp()),one);}); /* v3.3 询价单文件名不带公司名 */dcLog('dl',doc.dftId,o.type,'HTML×'+data.contracts.length,_fq);return;}
   if(o.type==='送货单'||o.type==='入库单'){var _fv='';data.contracts.forEach(c=>{const one=safeRender(o.type,data,{contracts:[c]});if(!_fv)_fv=one;dl((c._no||exportNo(data))+'_'+o.type+'_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'HTML×'+data.contracts.length,_fv);return;}
@@ -4263,6 +4273,7 @@ function downloadDocXlsx(docI,idx){
       const _fx=(o.type==='报关草单')?(exportFname(d)+'_报关草单'):((o.type==='销售报价单')?(docLabel(o.type)+'_'+dtStamp()):((o.type==='询价单')?(docLabel(o.type)+'_'+dtStamp()):((_QT.indexOf(o.type)>=0)?(o.type+((d.contracts&&d.contracts.length===1)?('_'+supShort(d.contracts[0].supplier)):'')+'_'+dtStamp()):(((_PUR.indexOf(o.type)>=0)&&d.contracts&&d.contracts.length===1)?((d.contracts[0]._no||exportNo(d))+'_'+docLabel(o.type)):(exportNo(d)+'_'+docLabel(o.type)))))); /* v3.3 询价单文件名不带公司名; v3.5 繁体 */
       dcLog('dl',doc.dftId,o.type,'Excel',safeRender(o.type,d));
       if(o.type==='国内采购合同'){
+        if(!requireAcctAll(d))return;   /* v3.11u */
         if(window.__PURCHASE_TPL_B64__){ ensureExcelJS(function(){ purchaseTplDownload(d,_fx).catch(function(e){ alert('EXCEL 模板导出出错：'+e.message); console.error(e); }); }); }
         else { const wb0=XLSX.utils.book_new(); d.contracts.forEach((c,ix)=>XLSX.utils.book_append_sheet(wb0,xlsContract(c,d,ix),sheetName('采购合同_'+c.supplier))); a4InjectDownload(wb0,_fx,'国内采购合同'); }
         return;
@@ -4338,6 +4349,7 @@ function downloadDocWord(docI,idx){
     const name=o.type==='国内采购合同'?'国内采购合同':o.type;
     let html='';
     if(o.type==='国内采购合同'){
+      if(!requireAcctAll(d))return;   /* v3.11u */
       d.contracts.forEach((c,ci)=>{ html+=(ci?'<br style="page-break-before:always">':'')+renderTpl(builtin('国内采购合同'),Object.assign({},d,{contracts:[c]})); });
     } else {
       html=renderTpl(builtin(o.type,d),d);
