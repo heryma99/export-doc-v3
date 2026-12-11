@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261211：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261211：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -4891,8 +4891,9 @@ function openDrawer(){document.getElementById('drawer').classList.add('open');do
 function closeDrawer(){document.getElementById('drawer').classList.remove('open');document.getElementById('mask').classList.remove('open');}
 function renderTabs(){document.getElementById('setTabs').innerHTML=TABS.map(t=>`<button class="${curTab===t.k?'on':''}" onclick="curTab='${t.k}';renderTabs()">${t.n}</button>`).join('');renderSetBody();}
 /* ============ ERP 化主数据 增删改查(含"隐藏"机制：云端/内置/商品库来源项本地不可真删，隐藏后不显示，可随共享配置发布) ============ */
-function hiddenPush(h,v){if(!DB[h])DB[h]=[];const s=String(v||'').trim();if(s&&DB[h].indexOf(s)<0)DB[h].push(s);}
-function unhide(h,i){const arr=DB[h]||[];if(i>=0&&i<arr.length){arr.splice(i,1);save();renderSetBody();}}
+/* v3.11z 隐藏名单底层写入集中打脏标记(各删除/隐藏函数都经 hiddenPush, unhide 为恢复) */
+function hiddenPush(h,v){if(!DB[h])DB[h]=[];const s=String(v||'').trim();if(s&&DB[h].indexOf(s)<0){DB[h].push(s);DB._hideDirty=true;}}
+function unhide(h,i){const arr=DB[h]||[];if(i>=0&&i<arr.length){arr.splice(i,1);DB._hideDirty=true;save();renderSetBody();try{updCloudBadge();}catch(e){}}}
 /* 境内发货人 / 境外收货人 */
 function addParty(t){const el=document.getElementById('newParty_'+t);const v=(el&&el.value||'').trim();const a=t==='shipper'?DB.parties.shippers:DB.parties.consignees;if(!v){alert('请输入名称');return;}
   /* v2.17：已存在→提示；在隐藏名单→自动恢复显示（修复"添加没反应"：名字被 hiddenParties 过滤导致永远不可见且零提示） */
@@ -5022,11 +5023,21 @@ function buildSharedConfig(){
 function expSharedConfig(){
   const data=buildSharedConfig();
   _dl(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'export-doc-v3_config.json');
-  DB._bankDirty=false;DB._blDirty=false;save();updCloudBadge(); /* 导出/发布即视为已交付, 清脏恢复同步 */
+  DB._bankDirty=false;DB._blDirty=false;DB._hideDirty=false;save();updCloudBadge(); /* 导出/发布即视为已交付, 清脏恢复同步 */
 }
 /* GitHub 发布凭证(受限PAT，仅本仓库 contents 写)：保存到本浏览器 */
-function saveGhTokenVal(v){const t=(v==null?'':String(v)).trim();if(t)localStorage.setItem('v3.ghToken',t);else localStorage.removeItem('v3.ghToken');alert(t?'✅ 已保存发布凭证(仅存本浏览器)':'已清除发布凭证');updCloudBadge();}
-function saveGhToken(){const el=document.getElementById('ghToken');saveGhTokenVal(el?el.value:'');}
+const _GH_SAVED='✅ 已保存(重新输入可覆盖)';   /* v3.11z 保存后输入框显示明确状态, 不再清空让人以为凭证丢了 */
+function saveGhTokenVal(v,inputId){
+  const t=(v==null?'':String(v)).trim();
+  if(t&&t!==_GH_SAVED)localStorage.setItem('v3.ghToken',t);
+  else if(!t)localStorage.removeItem('v3.ghToken');
+  /* t===_GH_SAVED 即重复点保存: 保持已存凭证不动, 不把提示文字当 token 写进去 */
+  const el=inputId?document.getElementById(inputId):null;
+  if(el)el.value=localStorage.getItem('v3.ghToken')?_GH_SAVED:'';
+  alert(localStorage.getItem('v3.ghToken')?'✅ 已保存发布凭证(仅存本浏览器)':'已清除发布凭证');
+  updCloudBadge();
+}
+function saveGhToken(){saveGhTokenVal(document.getElementById('ghToken')?document.getElementById('ghToken').value:'','ghToken');}
 /* 🚀 一键发布到云端：浏览器直接用 PAT 推 GitHub config.json */
 function publishConfig(){
   const token=(localStorage.getItem('v3.ghToken')||'').trim();
@@ -5052,7 +5063,7 @@ function publishConfig(){
         throw new Error('HTTP '+r.status+' '+m);
       });
     })
-    .then(()=>{DB._bankDirty=false;DB._blDirty=false;save();alert('✅ 已发布到云端（'+cfg._at.slice(0,16)+'）。全公司人员下次打开/刷新系统即自动同步。');updCloudBadge();renderSetBody();})
+    .then(()=>{DB._bankDirty=false;DB._blDirty=false;DB._hideDirty=false;save();alert('✅ 已发布到云端（'+cfg._at.slice(0,16)+'）。全公司人员下次打开/刷新系统即自动同步。');updCloudBadge();renderSetBody();})
     .catch(e=>alert('发布失败：'+e.message));
 
 }
@@ -5183,7 +5194,7 @@ function renderSetBody(){
           <button class="small" style="background:#1a3a2a;color:#9e7;border:1px solid #2a5a3a" onclick="expSharedConfig()">⬆ 导出共享配置</button>
           <label class="small" style="background:#1a2a3a;color:#8af;border:1px solid #3a5a7a;border-radius:6px;padding:3px 10px;cursor:pointer">📤 上传配置
             <input type="file" accept=".json" style="display:none" onchange="impSharedConfig(event)"></label>
-          <input id="ghToken" type="password" placeholder="GitHub 发布凭证(受限PAT,可选)" value="${localStorage.getItem('v3.ghToken')?'已保存(重新输入可覆盖)':''}" style="flex:1;min-width:200px">
+          <input id="ghToken" type="password" placeholder="GitHub 发布凭证(受限PAT,可选)" value="${localStorage.getItem('v3.ghToken')?_GH_SAVED:''}" style="flex:1;min-width:200px">
           <button class="small" onclick="saveGhToken()">保存凭证</button>
           <button class="small primary" onclick="publishConfig()">🚀 发布到云端(全员同步)</button>
         </div>
@@ -5304,6 +5315,7 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
     /* v2.37 供应商合规黑名单维护（预置：贝蒙沃森（深圳）商贸有限公司） */
     const _blUI=blList();
     let _blHtml='<div class="cd" style="margin-bottom:12px"><div class="hd"><div class="bar" style="background:#d9534f"></div><p class="ttl">供应商合规黑名单（禁止合规出口/退税）</p><span class="cnt">'+_blUI.length+' 家</span><span style="flex:1"></span><button class="small" onclick="blAdd()">+ 新增</button></div>';
+    if(DB._blDirty)_blHtml+='<div style="margin:6px 0;padding:8px 10px;border:1px solid var(--warn);border-radius:6px;color:var(--warn);font-size:12px">⚠ 有本地改动尚未发布，刷新不会丢失。请在「配置同步/发布到云端」中发布后，全公司才会同步生效。</div>';   /* v3.11z 卡片内同步显示未发布提示(与顶栏角标一致) */
     _blHtml+=_blUI.map((b,i)=>'<div class="mline" style="display:flex;gap:8px;align-items:center"><span class="ic badge bad">✕</span><span style="flex:1"><b>'+esc(b.name||b.key)+'</b> <span class="muted">关键词「'+esc(b.key)+'」 · '+esc(b.reason||'')+' · '+esc(b.date||'')+'</span></span><button class="small" onclick="blDel('+i+')">删除</button></div>').join('');
     _blHtml+='<div class="note">命中规则：行供应商（二级原厂/归集一级/商品库供应商字段）包含关键词即命中 → B12 阻断该票锁定 + 合并混票拦截 + 退税测算排除。名单随共享配置发布，全公司统一。</div></div>';
     /* 二级工厂 = 商品库已出现的(可隐藏) ∪ 手工维护 extraSup2(可改/删)；排除已隐藏 */
@@ -5538,8 +5550,10 @@ function mergeSharedCfg(cfg){
   if(cfg.parties&&cfg.parties.profiles)DB.parties.profiles=Object.assign({},DB.parties.profiles,cfg.parties.profiles);   /* v3.11n 云端优先: 云端覆盖本地旧档案 */
   if(cfg.parties&&cfg.parties.codes)DB.parties.codes=Object.assign({},DB.parties.codes,cfg.parties.codes);   /* v3.11n 云端优先 */
   if(Array.isArray(cfg.extraSup2)&&cfg.extraSup2.length)DB.extraSup2=union(DB.extraSup2,cfg.extraSup2);
-  if(Array.isArray(cfg.hiddenParties))DB.hiddenParties=union(DB.hiddenParties,cfg.hiddenParties);
-  if(Array.isArray(cfg.hiddenSup2))DB.hiddenSup2=union(DB.hiddenSup2,cfg.hiddenSup2);
+  if(!DB._hideDirty){   /* v3.11z 隐藏名单改云端优先(原并集导致本地隐藏永不消失); 本地有未发布改动时跳过覆盖 */
+    if(Array.isArray(cfg.hiddenParties))DB.hiddenParties=cfg.hiddenParties.slice();
+    if(Array.isArray(cfg.hiddenSup2))DB.hiddenSup2=cfg.hiddenSup2.slice();
+  }
   if(!DB._blDirty){   /* v3.11y 黑名单有本地改动未发布: 跳过云端覆盖(与银行账户 _bankDirty 同机制) */
     if(Array.isArray(cfg.complianceBL))DB.complianceBL=cfg.complianceBL.slice();
     if(Array.isArray(cfg.complianceBLDeleted))DB.complianceBLDeleted=cfg.complianceBLDeleted.slice();
@@ -5568,6 +5582,7 @@ function updCloudBadge(){
   const b=document.getElementById('cloudBadge');if(!b)return;
   if(DB._bankDirty){b.textContent='⚠ 银行账户有本地改动未发布';b.style.color='var(--warn)';return;}   /* v3.10.14g */
   if(DB._blDirty){b.textContent='⚠ 黑名单有本地改动未发布';b.style.color='var(--warn)';return;}   /* v3.11y */
+  if(DB._hideDirty){b.textContent='⚠ 供应商隐藏名单有本地改动未发布';b.style.color='var(--warn)';return;}   /* v3.11z */
   const sc=DB._sharedCfg;
   b.textContent=sc&&sc.ok?('✅ 配置已同步'+(sc.at?' '+sc.at.slice(11,16):'')):(DB._sharedCfgErr?'⚠ 配置拉取失败(点击重试)':'☁ 配置同步中…');
   b.style.color=sc&&sc.ok?'var(--ok)':(DB._sharedCfgErr?'var(--warn)':'var(--mut)');
@@ -5595,7 +5610,7 @@ function renderSharedBody(){
         <input type="file" accept=".json" style="display:none" onchange="impSharedConfig(event)">
       </label></div>
     <div style="margin-top:8px;font-size:12px;color:var(--mut)">一键发布(可选)：填入 GitHub 受限 PAT 后可「🚀 发布到云端」，无需经管理员；凭证只存本浏览器。
-      <div style="display:flex;gap:6px;margin-top:6px;align-items:center"><input id="ghToken2" type="password" placeholder="GitHub 发布凭证(受限PAT)" value="${localStorage.getItem('v3.ghToken')?'已保存(重新输入可覆盖)':''}" style="flex:1"><button class="small" onclick="saveGhTokenVal(document.getElementById('ghToken2').value);document.getElementById('ghToken2').value=''">保存凭证</button></div>
+      <div style="display:flex;gap:6px;margin-top:6px;align-items:center"><input id="ghToken2" type="password" placeholder="GitHub 发布凭证(受限PAT)" value="${localStorage.getItem('v3.ghToken')?_GH_SAVED:''}" style="flex:1"><button class="small" onclick="saveGhTokenVal(document.getElementById('ghToken2').value,'ghToken2')">保存凭证</button></div>
     </div></div>`;
 }
 /* 手动上传共享配置(兜底)：读本地 config.json 合并进本地 */
