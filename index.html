@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261211：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261211：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -360,8 +360,9 @@ async function stampPurchaseSheet(ws,tpl,items,pctx){
   /* 2026-10-13 用户拍板A：采购合同日期口径=交货日期，删除尾部「签订日期」行（原与销售合同共用 signDate 字段，口径错误） */
   autoHeightsExcelJS(ws,widths);   /* 行高自适应(2026-09-11): 模板个别行高不足(如 R24/R35/R40/R41)按内容加高, 只增不减 */
 }
-async function purchaseTplDownload(d,suffix){
-  /* 国内采购合同 → 每个一级供应商一页，按内嵌模板盖章。suffix 可选：批量/合并时区分文件名 */
+async function purchaseTplDownload(d,suffix,onlyIdx){
+  /* 国内采购合同 → 每个一级供应商一页，按内嵌模板盖章。suffix 可选：批量/合并时区分文件名
+     v3.11x onlyIdx 可选：只盖指定的第 ci 份(单份卡片「下载EXCEL」用)；不传=整组(既有行为不变) */
   var H=d.header||{};
   var aName=(H.partyB&&H.partyB.name)||H.shipper||'';
   var aAddr=(H.partyB&&H.partyB.addr)||'';
@@ -369,13 +370,17 @@ async function purchaseTplDownload(d,suffix){
   var ab=purchaseTplArrayBuffer(); if(!ab){ alert('采购模板数据缺失'); return; }
   var wbTpl=await new ExcelJS.Workbook().xlsx.load(ab);
   var outWb=new ExcelJS.Workbook();
-  if(!requireVatAll(d))return;   /* v3.11w 未维护纳税人身份→阻断出单(旧代码只把单价写ERR却仍生成合同) */
-  for(var k=0;k<(d.contracts||[]).length;k++){
-    var c=d.contracts[k];
+  var _single=(onlyIdx!==undefined&&onlyIdx!==null);
+  if(!_single&&!requireVatAll(d))return;   /* v3.11w 整组: 全量身份校验; 单份只校验自己 */
+  var _ks=_single?[onlyIdx]:[...Array((d.contracts||[]).length).keys()];
+  for(var _kk=0;_kk<_ks.length;_kk++){
+    var k=_ks[_kk];
+    var c=(d.contracts||[])[k]; if(!c)continue;
+    if(_single&&(!requireVatOne(c)||!requireAcctOne(c)))return;   /* v3.11x 单份只查自己,不连坐 */
     var ws=outWb.addWorksheet((typeof sheetName==='function'?sheetName('采购合同_'+c.supplier):('采购合同_'+(k+1))));
     var PB=c.purchaseB||{},PA=c.purchaseAcct||{};
     var items=(c.items||[]).map(function(l){ var up=vatPriceOf(c.supplier,l.cost); return {name:l.name,model:l.model,mat:l.mat||'',unit:l.unit||'个',qty:(+l.qty||0),up:up.toFixed(4),sub:decRound(up*(+l.qty||0),2).toFixed(2)}; });
-    if(!requireAcctAll(d))return;   /* v3.11u 账户未绑定阻断 */
+    if(!_single&&!requireAcctAll(d))return;   /* v3.11u 整组账户未绑定阻断; 单份已在上方单独校验 */
     var pctx={no:c._no,aName:aName,bName:c.supplier,aAddr:aAddr,bAddr:PB.addr||'',cur:curTxt,vatLabel:vatLabelOf(c.supplier),
       deliveryDate:(typeof fmtDateCN==='function')?fmtDateCN(H.pdeliveryDate)||'':(H.pdeliveryDate||''),
       deliveryPlace:H.deliveryPlace||cleanDeliveryPlace((function(){const _pp=partyProfile(H.shipper||'')||{};return _pp.deliveryAddr||_pp.addr||'';})()),acctBank:PA.bank||'',acctNo:PA.no||'',
@@ -596,6 +601,24 @@ function requireVatAll(d){
   });
   if(miss.length){
     alert('以下供应商未维护纳税人身份（一般纳税人/小规模），请到 设置→供应商归集 维护后再出单：\n'+miss.join('\n'));
+    return false;
+  }
+  return true;
+}
+/* v3.11x 单份专用校验: 只查当前这一份的供应商, 不连坐其他供应商(用户定稿) */
+function requireVatOne(c){
+  var s=consolidatedSupplier((c&&c.supplier)||'');
+  var p=(DB.tier1Profiles||{})[s]||{};
+  if(p.vatType!=='gen'&&p.vatType!=='small'){
+    alert('供应商「'+s+'」未维护纳税人身份（一般纳税人/小规模），请到 设置→供应商归集 维护后再出单');
+    return false;
+  }
+  return true;
+}
+function requireAcctOne(c){
+  var s=String((c&&c.supplier)||'').trim();
+  if(!(DB.bankAccounts||[]).some(function(a){return String(a.owner||'').trim()===s;})){
+    alert('供应商「'+s+'」未绑定银行账户，请到 设置→银行账户维护 新增(owner=供应商名)并发布后再出单');
     return false;
   }
   return true;
@@ -3186,7 +3209,7 @@ function renderOut(){
         const _sub=o.type==='国内采购合同'?('采购金额 '+c.amount):('合计数量 '+c.qtyTotal);
         h+=`<div class="docout" style="margin-bottom:10px">
           <div class="toolbar" style="margin:0 0 6px"><button class="small" onclick="previewOne(${docI},${idx},${ci})">预览此份</button>
-            <button class="small" onclick="downloadOne(${docI},${idx},${ci})">下载此份</button><b style="margin-left:6px">${ci+1}/${_cs.length} · ${o.type} · ${c.supplier}</b><span style="color:var(--mut);font-size:11px">${c.count}项 · ${_sub}${o.type==='入库单'?' · 入库单号 '+c.rkNo:''}</span></div>
+            <button class="small" onclick="downloadOne(${docI},${idx},${ci})">下载此份</button><button class="small xbtn" onclick="downloadOneXlsx(${docI},${idx},${ci})">下载EXCEL</button><b style="margin-left:6px">${ci+1}/${_cs.length} · ${o.type} · ${c.supplier}</b><span style="color:var(--mut);font-size:11px">${c.count}项 · ${_sub}${o.type==='入库单'?' · 入库单号 '+c.rkNo:''}</span></div>
           <div style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:#111;font-size:11px">${one}</div></div>`;
       });
       return;
@@ -3436,6 +3459,37 @@ function downloadOne(docI,idx,ci){
     dl(_no+'_'+o.type+'_'+c.supplier,_h);
     dcLog('dl',doc.dftId,o.type,'单份·'+c.supplier,_h);
   }catch(e){alert('下载该份失败：'+e.message);}
+}
+/* v3.11x 单份卡片「下载EXCEL」: 只导出指定那一份为独立 xlsx(供应商简称取档案 short, 未维护回落全名) */
+function downloadOneXlsx(docI,idx,ci){
+  ensureXLSX(function(){
+    try{
+      const doc=DB.docs[docI],o=doc.out[idx],d=buildData(doc);
+      const c=_contractsOf(o,d)[ci];
+      if(!c){alert('未找到该份单据');return;}
+      const _sn=supShort(c.supplier);
+      const _fn=(o.type==='国内采购合同')?((c._no||exportNo(d))+'_'+docLabel(o.type)+'_'+_sn)
+                                          :(docLabel(o.type)+'_'+_sn+'_'+dtStamp());
+      if(o.type==='国内采购合同'){
+        if(!requireVatOne(c)||!requireAcctOne(c))return;   /* 只校验这一份 */
+        if(window.__PURCHASE_TPL_B64__){
+          ensureExcelJS(function(){ purchaseTplDownload(d,_fn,ci).catch(function(e){ alert('EXCEL 模板导出出错：'+e.message); console.error(e); }); });
+        } else {
+          const wb0=XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb0,xlsContract(c,d,ci),sheetName('采购合同_'+c.supplier));
+          a4InjectDownload(wb0,_fn,'国内采购合同');
+        }
+        dcLog('dl',doc.dftId,o.type,'Excel单份·'+c.supplier,safeRender(o.type,Object.assign({},d,{contracts:[c]})));
+        return;
+      }
+      if(o.type==='供应商报价单'&&!requireVatOne(c))return;
+      const _ws=(o.type==='供应商报价单')?xlsQuoteSupplier(c,d):((o.type==='询价单')?xlsInquiry(c,d):xlsVoucher(o.type,c,d));
+      const _wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(_wb,_ws,sheetName(docLabel(o.type)));
+      a4InjectDownload(_wb,_fn,o.type);
+      dcLog('dl',doc.dftId,o.type,'Excel单份·'+c.supplier,safeRender(o.type,Object.assign({},d,{[_contractsKey(o)]:[c]})));
+    }catch(e){alert('EXCEL 单份导出出错：'+e.message);console.error(e);}
+  });
 }
 function previewDoc(docI,idx){_cur={doc:docI,idx};const doc=DB.docs[docI];const o=doc.out[idx];
   const data=buildData(doc);
