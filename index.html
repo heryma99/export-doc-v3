@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261211：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防采购合同串货/Word逐份下载只含该供应商</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261211：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -369,11 +369,12 @@ async function purchaseTplDownload(d,suffix){
   var ab=purchaseTplArrayBuffer(); if(!ab){ alert('采购模板数据缺失'); return; }
   var wbTpl=await new ExcelJS.Workbook().xlsx.load(ab);
   var outWb=new ExcelJS.Workbook();
+  if(!requireVatAll(d))return;   /* v3.11w 未维护纳税人身份→阻断出单(旧代码只把单价写ERR却仍生成合同) */
   for(var k=0;k<(d.contracts||[]).length;k++){
     var c=d.contracts[k];
     var ws=outWb.addWorksheet((typeof sheetName==='function'?sheetName('采购合同_'+c.supplier):('采购合同_'+(k+1))));
     var PB=c.purchaseB||{},PA=c.purchaseAcct||{};
-    var items=(c.items||[]).map(function(l){ if(!requireVat(c.supplier))return {name:l.name,model:l.model,mat:l.mat||'',unit:l.unit||'个',qty:(+l.qty||0),up:'ERR',sub:'ERR'}; var up=vatPriceOf(c.supplier,l.cost); return {name:l.name,model:l.model,mat:l.mat||'',unit:l.unit||'个',qty:(+l.qty||0),up:up.toFixed(4),sub:decRound(up*(+l.qty||0),2).toFixed(2)}; });
+    var items=(c.items||[]).map(function(l){ var up=vatPriceOf(c.supplier,l.cost); return {name:l.name,model:l.model,mat:l.mat||'',unit:l.unit||'个',qty:(+l.qty||0),up:up.toFixed(4),sub:decRound(up*(+l.qty||0),2).toFixed(2)}; });
     if(!requireAcctAll(d))return;   /* v3.11u 账户未绑定阻断 */
     var pctx={no:c._no,aName:aName,bName:c.supplier,aAddr:aAddr,bAddr:PB.addr||'',cur:curTxt,vatLabel:vatLabelOf(c.supplier),
       deliveryDate:(typeof fmtDateCN==='function')?fmtDateCN(H.pdeliveryDate)||'':(H.pdeliveryDate||''),
@@ -562,7 +563,9 @@ function rebateLib(){
 /* 供应商主体性质：缺省=一般纳税人（老数据零迁移，行为与改造前一致）
    返回值 {vt:'gen'|'small', rate:13|3|1} */
 function vatOf(supName){
-  const p=(DB.tier1Profiles&&DB.tier1Profiles[supName||''])||{};
+  /* v3.11w 统一归集: 身份只存在一级签约主体档案里; 二级工厂名直接传入时也必须先归集再查,
+     否则查不到会静默回落一般纳税人13%(与 vatLabelOf/vatPriceOf 结论相反的隐患根因)。 */
+  const p=(DB.tier1Profiles&&DB.tier1Profiles[consolidatedSupplier(supName||'')])||{};
   const vt=(p.vatType==='small')?'small':'gen';
   let rate=(+p.vatRate)>0?(+p.vatRate):(vt==='small'?3:13);
   if(vt==='gen') rate=13;
@@ -582,6 +585,20 @@ function requireVat(supplier){
     return null;
   }
   return vatOf(nm);
+}
+/* v3.11w 出单统一闸(用户铁律: 供应商必须都维护, 没有的就报错): 一次性列出全部未维护供应商并阻断出单。
+   修旧缺陷: requireVat 返回 null 时旧代码只在 items.map 里把单价写 'ERR' 就继续生成合同,
+   条款3 仍回落写 13% → 同一份合同自相矛盾(单价 ERR + 条款13%)。 */
+function requireVatAll(d){
+  var miss=[...new Set((d.contracts||[]).map(function(c){return consolidatedSupplier(c.supplier||'');}).filter(Boolean))].filter(function(s){
+    var p=(DB.tier1Profiles||{})[s]||{};
+    return p.vatType!=='gen'&&p.vatType!=='small';
+  });
+  if(miss.length){
+    alert('以下供应商未维护纳税人身份（一般纳税人/小规模），请到 设置→供应商归集 维护后再出单：\n'+miss.join('\n'));
+    return false;
+  }
+  return true;
 }
 /* v3.11u 乙方账户绑定检查: 采购合同出单前,每家一级供应商必须绑定自己的账户,禁止静默回退取他人账户 */
 function requireAcctAll(d){
@@ -2703,7 +2720,7 @@ function buildData(doc){
   const lines=d.lines.map(_derive);
   const base=d.header.declDate||today();
   /* 报价单行（2026-10-12 v2.25）：逐 SKU 一行（样本口径=M0，与送货单合并口径不同）。
-     purTax=不含税采购价×1.13（含税采购报价，与采购合同 taxPrice 同式）；sales=decl（售价公式价 noTax/(1-毛利)，即申报价）。
+     purTax=不含税采购价×(1+乙方征收率/税率)（含税采购报价，与采购合同 taxPrice 同式；走 vatPriceOf 按供应商身份现算，一般纳税人13%/小规模1%|3%，不再写死×1.13）；sales=decl（售价公式价 noTax/(1-毛利)，即申报价）。
      nameF/matF/unitF=繁体显示字段（井太兰销售报价单样本为繁体列，走 FAN_MAP）。 */
   const qrows=(d.rawLines&&d.rawLines.length?d.rawLines:[]).map(l=>{const _sup=consolidatedSupplier(l.supplier||'');
     return {name:l.name||'',model:l.sku||l.style||'',mat:l.mat||'',unit:(function(){if(l.unit)return l.unit;const _fk=String(l.sku||l.style||'').split(/[,，;；]/)[0].trim();if(_fk){const si=getSku(_fk);if(si&&si.unit)return si.unit;}return '个';})(),qty:+l.qty||0,
@@ -3429,10 +3446,10 @@ function previewDoc(docI,idx){_cur={doc:docI,idx};const doc=DB.docs[docI];const 
   dcLog('gen',doc.dftId,o.type,'预览',_h);}
 function closePrev(){document.getElementById('prevModal').classList.remove('open');}
 function downloadDoc(docI,idx){const doc=DB.docs[docI];const o=doc.out[idx];const data=buildData(doc);
-  if(o.type==='国内采购合同'){if(!requireAcctAll(data))return;var _first='';const _cp=data.contracts||[];_cp.forEach(c=>{const one=safeRender(o.type,Object.assign({},data,{contracts:[c]}));if(!_first)_first=one;dl((c._no||exportNo(data))+'_采购合同_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'Word×'+_cp.length,_first);return;}
+  if(o.type==='国内采购合同'){if(!requireAcctAll(data)||!requireVatAll(data))return;var _first='';const _cp=data.contracts||[];_cp.forEach(c=>{const one=safeRender(o.type,Object.assign({},data,{contracts:[c]}));if(!_first)_first=one;dl((c._no||exportNo(data))+'_采购合同_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'Word×'+_cp.length,_first);return;}
   /* 送货单/入库单/供应商报价单（v2.25）：每家一级供应商一份，文件名带供应商
      v3.11v 修正：safeRender 的第3参 extraData 不参与 {{#each}} 展开(实测每份文件会含全部供应商)，改为合并进 data */
-  if(o.type==='供应商报价单'||o.type==='询价单'){var _fq='';const _cs=_contractsOf(o,data);_cs.forEach((c,ci)=>{const one=safeRender(o.type,Object.assign({},data,{[_contractsKey(o)]:[c]}));if(!_fq)_fq=one;dl(o.type==='询价单'?(docLabel(o.type)+'_'+(_cs.length>1?(ci+1)+'_':'')+dtStamp()):(o.type+'_'+supShort(c.supplier)+'_'+dtStamp()),one);}); /* v3.3 询价单文件名不带公司名 */dcLog('dl',doc.dftId,o.type,'HTML×'+_cs.length,_fq);return;}
+  if(o.type==='供应商报价单'||o.type==='询价单'){if(o.type==='供应商报价单'&&!requireVatAll(data))return;var _fq='';const _cs=_contractsOf(o,data);_cs.forEach((c,ci)=>{const one=safeRender(o.type,Object.assign({},data,{[_contractsKey(o)]:[c]}));if(!_fq)_fq=one;dl(o.type==='询价单'?(docLabel(o.type)+'_'+(_cs.length>1?(ci+1)+'_':'')+dtStamp()):(o.type+'_'+supShort(c.supplier)+'_'+dtStamp()),one);}); /* v3.3 询价单文件名不带公司名 */dcLog('dl',doc.dftId,o.type,'HTML×'+_cs.length,_fq);return;}
   if(o.type==='送货单'||o.type==='入库单'){var _fv='';const _cs2=data.contracts||[];_cs2.forEach(c=>{const one=safeRender(o.type,Object.assign({},data,{contracts:[c]}));if(!_fv)_fv=one;dl((c._no||exportNo(data))+'_'+o.type+'_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'HTML×'+_cs2.length,_fv);return;}
   const _h=safeRender(o.type,data);dcLog('dl',doc.dftId,o.type,'Word',_h);dl((o.type==='报关草单'?exportFname(data)+'_报关草单':((o.type==='销售报价单'||o.type==='询价单(整票)')?docLabel(o.type)+'_'+dtStamp():exportNo(data)+'_'+docLabel(o.type))),_h);}
 function downloadCurrent(){const {doc,idx}=_cur;downloadDoc(doc,idx);}
@@ -3983,7 +4000,7 @@ function xlsSalesContract(d){
 /* 国内采购合同(仿模板 合同编号：HT1781940-1.docx)：
    合同编号=销售合同协议号+'-'+(序号+1)；甲方=发货人(采购方,档案自动引用)；乙方=一级供应商(供货方,档案 tier1Profiles 自动引用)；
    一份草单多个一级供应商 → 多份采购合同(每份 -1/-2/-3)；
-   明细与销售合同/INVOICE 同源(产品名称/型号/数量一致)；单价=不含税采购价×1.13(增值税13%)含税；
+   明细与销售合同/INVOICE 同源(产品名称/型号/数量一致)；单价=不含税采购价×(1+乙方征收率/税率)含税(走 vatPriceOf 按供应商身份现算: 一般纳税人13%/小规模1%|3%, 不再写死×1.13)；
    乙方账户=该一级供应商绑定的银行账户(owner 匹配)，交货时间/交货地点随草单。 */
 function xlsContract(c,d,idx){
   const H=d.header; const R=[]; const MG=[]; let r=0;
@@ -4254,6 +4271,8 @@ async function composeSetWorkbook(doc,prefix){
   const d=buildData(doc);
   const hasPur=(doc.out||[]).some(function(o){return o.type==='国内采购合同';});
   const hasTpl=!!window.__PURCHASE_TPL_B64__;
+  /* v3.11w 出单统一闸: 采购合同/供应商报价单的单价与条款3 依赖供应商纳税人身份, 未维护→阻断整套导出 */
+  if((hasPur||(doc.out||[]).some(function(o){return o.type==='供应商报价单';}))&&!requireVatAll(d))return null;
   /* SheetJS 画非采购页 */
   const sj=XLSX.utils.book_new(); let addedSj=false;
   (doc.out||[]).forEach(function(o){
@@ -4280,7 +4299,7 @@ async function composeSetWorkbook(doc,prefix){
       const ws=ej.addWorksheet(sheetName((prefix||'')+'采购合同_'+c.supplier));
       const PB=c.purchaseB||{},PA=c.purchaseAcct||{};
       const items=(c.items||[]).map(function(l){ var up=(l.taxPrice!==undefined&&l.taxPrice!=='')?(+l.taxPrice):vatPriceOf(c.supplier,l.cost); return {name:l.name,model:l.model,mat:l.mat||'',unit:l.unit||'个',qty:(+l.qty||0),up:(+up).toFixed(4),sub:(l.taxAmount!==undefined&&l.taxAmount!=='')?(+l.taxAmount).toFixed(2):decRound((+up)*(+l.qty||0),2).toFixed(2)}; });
-      const pctx={no:c._no,aName:aName,bName:c.supplier,aAddr:aAddr,bAddr:PB.addr||'',cur:curTxt,
+      const pctx={no:c._no,aName:aName,bName:c.supplier,aAddr:aAddr,bAddr:PB.addr||'',cur:curTxt,vatLabel:c.vatLabel||vatLabelOf(c.supplier),   /* v3.11w 显式注入税率标签(不再依赖 fallback) */
         deliveryDate:(typeof fmtDateCN==='function')?fmtDateCN(H.pdeliveryDate)||'':(H.pdeliveryDate||''),
         deliveryPlace:H.deliveryPlace||cleanDeliveryPlace((function(){const _pp=partyProfile(H.shipper||'')||{};return _pp.deliveryAddr||_pp.addr||'';})()),acctBank:PA.bank||'',acctNo:PA.no||'',
         signDate:((typeof fmtDateCN==='function')?fmtDateCN(H.signDate):(H.signDate||'')),       psignDate:((typeof fmtDateCN==='function')?fmtDateCN(H.pSignDate||H.signDate):(H.pSignDate||H.signDate||''))};
@@ -4359,7 +4378,7 @@ function downloadDocXlsx(docI,idx){
       const _fx=(o.type==='报关草单')?(exportFname(d)+'_报关草单'):((o.type==='销售报价单')?(docLabel(o.type)+'_'+dtStamp()):((o.type==='询价单')?(docLabel(o.type)+'_'+dtStamp()):((o.type==='询价单(整票)')?(docLabel(o.type)+'_'+dtStamp()):((_QT.indexOf(o.type)>=0)?(o.type+((_cs0&&_cs0.length===1)?('_'+supShort(_cs0[0].supplier)):'')+'_'+dtStamp()):(((_PUR.indexOf(o.type)>=0)&&d.contracts&&d.contracts.length===1)?((d.contracts[0]._no||exportNo(d))+'_'+docLabel(o.type)):(exportNo(d)+'_'+docLabel(o.type))))))); /* v3.3 询价单文件名不带公司名; v3.5 繁体; v3.11v 询价/报价层份数改用 qContracts */
       dcLog('dl',doc.dftId,o.type,'Excel',safeRender(o.type,d));
       if(o.type==='国内采购合同'){
-        if(!requireAcctAll(d))return;   /* v3.11u */
+        if(!requireAcctAll(d)||!requireVatAll(d))return;   /* v3.11u 账户 / v3.11w 纳税人身份 双向阻断 */
         if(window.__PURCHASE_TPL_B64__){ ensureExcelJS(function(){ purchaseTplDownload(d,_fx).catch(function(e){ alert('EXCEL 模板导出出错：'+e.message); console.error(e); }); }); }
         else { const wb0=XLSX.utils.book_new(); d.contracts.forEach((c,ix)=>XLSX.utils.book_append_sheet(wb0,xlsContract(c,d,ix),sheetName('采购合同_'+c.supplier))); a4InjectDownload(wb0,_fx,'国内采购合同'); }
         return;
@@ -4371,6 +4390,7 @@ function downloadDocXlsx(docI,idx){
         a4InjectDownload(wbv,_fx,o.type); return;
       }
       if(o.type==='送货单'||o.type==='入库单'||o.type==='供应商报价单'||o.type==='询价单'){
+        if(o.type==='供应商报价单'&&!requireVatAll(d))return;   /* v3.11w 供应商报价单单价含税→身份必须已维护 */
         const wbv=XLSX.utils.book_new(); _cs0.forEach((c,ci)=>{ const wsV=(o.type==='供应商报价单')?xlsQuoteSupplier(c,d):((o.type==='询价单')?xlsInquiry(c,d):xlsVoucher(o.type,c,d)); XLSX.utils.book_append_sheet(wbv,wsV,(o.type==='询价单')?sheetName(docLabel(o.type)+((_cs0.length>1)?'_'+(ci+1):'')):sheetName(o.type+'_'+c.supplier)); }); /* v3.3 询价单sheet名不带公司名; v3.5 繁体 */
         a4InjectDownload(wbv,_fx,o.type); return;
       }
@@ -5428,6 +5448,17 @@ function updRail(){
 /* ============== 初始化 ============== */
 function renderAll(){renderRecords();renderOrders();renderDrafts();renderOut();renderCenter();updRail();}
 /* 共享配置(软件级)：从 GitHub config.json 拉取(一人维护全员共享)。合并策略：parties/buyerParties/supplierMap/tier1Suppliers/templates 以云端为准，map 类合并。 */
+/* v3.11w 供应商档案按字段云端优先: 同名字段以云端为准, 云端没有的字段保留本地(不抹掉本地独有信息)。
+   修旧缺陷: tier1Profiles 原为「本地优先」整条覆盖, 导致维护人在云端维护的纳税人身份/征收率/地址
+   同步不到全员端 → 采购合同条款3 继续回落写「增值税税率 13%」(与 v3.11n parties.profiles 同型漏洞)。 */
+function _mergeProfileFields(local,cloud){
+  var out=Object.assign({},local||{});
+  for(var k in (cloud||{})){
+    var c={};for(var f in cloud[k]){if(cloud[k][f]!==undefined)c[f]=cloud[k][f];}
+    out[k]=Object.assign({},out[k]||{},c);
+  }
+  return out;
+}
 function mergeSharedCfg(cfg){
   if(!cfg||!cfg._v) return false;
   if(cfg.parties&&cfg.parties.shippers){
@@ -5444,9 +5475,9 @@ function mergeSharedCfg(cfg){
   }
   const union=(a,b)=>[...new Set([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].map(x=>String(x).trim()).filter(Boolean))];
   if(Array.isArray(cfg.buyerParties)&&cfg.buyerParties.length)DB.buyerParties=union(DB.buyerParties,cfg.buyerParties);
-  if(cfg.supplierMap)DB.supplierMap=Object.assign({},cfg.supplierMap,DB.supplierMap);
+  if(cfg.supplierMap)DB.supplierMap=Object.assign({},DB.supplierMap,cfg.supplierMap);   /* v3.11w 云端优先: 归集关系决定「谁的税率身份生效」, 必须云端优先 */
   if(Array.isArray(cfg.tier1Suppliers)&&cfg.tier1Suppliers.length)DB.tier1Suppliers=union(DB.tier1Suppliers,cfg.tier1Suppliers);
-  if(cfg.tier1Profiles)DB.tier1Profiles=Object.assign({},cfg.tier1Profiles,DB.tier1Profiles);
+  if(cfg.tier1Profiles)DB.tier1Profiles=_mergeProfileFields(DB.tier1Profiles,cfg.tier1Profiles);   /* v3.11w 按字段云端优先 */
   if(cfg.parties&&cfg.parties.profiles)DB.parties.profiles=Object.assign({},DB.parties.profiles,cfg.parties.profiles);   /* v3.11n 云端优先: 云端覆盖本地旧档案 */
   if(cfg.parties&&cfg.parties.codes)DB.parties.codes=Object.assign({},DB.parties.codes,cfg.parties.codes);   /* v3.11n 云端优先 */
   if(Array.isArray(cfg.extraSup2)&&cfg.extraSup2.length)DB.extraSup2=union(DB.extraSup2,cfg.extraSup2);
