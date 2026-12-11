@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261210：采购合同模板条款3税率动态化+乙方账户绑定阻断（requireAcctAll四路径）</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261211：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防采购合同串货/Word逐份下载只含该供应商</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -790,6 +790,9 @@ function mergeLines(lines,mode,sup){
   /* M7（v2.34 方案A）：255 分段后、组聚合前，对 B11 违规段做倒挂感知拆分（_b11split），子段复用下方同一套聚合 */
   if(mode==='M7')segs=segs.reduce(function(a,s){return a.concat(_b11split(s));},[]);
   return segs.map(g=>{const rep=Object.assign({},g[0]);
+    /* v3.11v 留存组内成员原始行：跨供应商合并行(按供应商分行=关 时产生)出单时按成员还原，
+       防采购合同/送货单/入库单混入别家货物；默认(按供应商分行=开)不触发，输出不变。 */
+    rep._members=g;
     rep.sku=[...new Set(g.map(x=>x.sku))].join(',');
     rep.style=[...new Set(g.map(x=>getSpu(x)))].filter(Boolean).join(',');
     rep.qty=g.reduce((a,x)=>a+(+x.qty||0),0);
@@ -942,6 +945,19 @@ DB=load()||defaultDB();
 (function(){let _ch=false;DB.apPrices=DB.apPrices||{};(DB.parties.shippers||[]).forEach(function(s){const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(!p.scName){p.scName=hardT(s);_ch=true;}if(p.scAddr===undefined){p.scAddr=hardT(p.addr||'');_ch=true;}if(p.scContact===undefined){p.scContact=hardT(p.contactS||p.contact||'');_ch=true;}if(p.scEmail===undefined){p.scEmail=p.email||'';_ch=true;}});(DB.orders||[]).forEach(function(o){if(!o.currency){o.currency='CNY 人民币';_ch=true;}});/* v3.10.13h 银行账户繁体预填: bankT/nameT 缺失时用开户行/户名硬转繁体(销售合同专用,人工可在维护卡片改写覆盖) */(function(){const _bs=[DB.bankInfo].concat(DB.bankAccounts||[]).filter(Boolean);_bs.forEach(function(b){if(b.bankT===undefined){b.bankT=hardT(b.bank||'');_ch=true;}if(b.nameT===undefined){b.nameT=hardT(b.name||'');_ch=true;}});})();(DB.buyerParties||[]).forEach(function(s){if(!s)return;const p=(DB.parties.profiles=DB.parties.profiles||{})[s]=DB.parties.profiles[s]||{};if(p.deliveryAddr===undefined){p.deliveryAddr=(s.indexOf('深圳祥拓')===0)?'广东省东莞市厚街镇恒通路6号':(p.addr||'');_ch=true;}});if(_ch)save();})();
 /* 启动自愈：清掉历史遗留的孤儿数据（旧版删除未级联导致的"删了还在"残留） */
 (function(){try{const n=purgeOrphans();if(n){try{localStorage.setItem(LS_KEY,JSON.stringify(DB));}catch(e){}console.warn('[V3] 启动自愈：已清理孤儿数据 '+n+' 条');}}catch(e){}})();
+/* v3.11v 启动幂等补：新增单据类型「询价单(整票)」后，历史已确认的单证也要能出整票版（无需重跑草单） */
+(function(){try{
+  let ch=0;(DB.docs||[]).forEach(doc=>{
+    doc.out=doc.out||[];
+    if(!doc.out.some(o=>o.type==='询价单(整票)')){
+      const _i=doc.out.findIndex(o=>o.type==='询价单');
+      const _e={type:'询价单(整票)',n:1};
+      if(_i>=0)doc.out.splice(_i+1,0,_e);else doc.out.push(_e);
+      ch++;
+    }
+  });
+  if(ch){try{localStorage.setItem(LS_KEY,JSON.stringify(DB));}catch(e){}console.warn('[V3] 已为 '+ch+' 套历史单证补「询价单(整票)」条目');}
+}catch(e){}})();
 /* 商品库 = 大批量源数据(商品库数据.js, 不持久化) + 用户覆盖层(skuOverride, 持久化, 体积小)。
    getSku 优先取批量源，再用覆盖层合并，避免把 13019 行塞进 localStorage 撑爆配额。 */
 function getSku(s){
@@ -1004,7 +1020,8 @@ function priceOf(s,consignee){
   }
   const noTax=+s.noTax||0;
   /* v3.11m decl 必须用本函数算出的 rate(客户专属或全局),不得再走固定读全局 DB.price.rate 的旧公式(用户实证两D客户切换重算不变) */
-  return {cost:(s.noTax||0),decl:noTax?decRound(noTax/(1-rate),4):0,tax:+s.tax||0,set:'D',rate:rate,src:'sku_bulk',missing:false};   /* cost保留原始类型(s.noTax||0)与旧buildRawLines逐字节一致 */
+  return {cost:(s.noTax||0),decl:noTax?decRound(noTax/(1-rate),4):0,tax:+s.tax||0,set:'D',rate:rate,src:'sku_bulk',missing:false};   /* cost保留原始类型(s.noTax||0)与旧buildRawLines逐字节一致 */
+
 }
 /* ── 行高自适应(2026-09-11 用户确认方案A): 按内容计算行高, 只增不减, 不碰任何文字/数据/合并/列宽/A4打印设置 ──
    hpt = max(现值, 行数*字号*1.35 + 2.85); 行数 = Σ每段 ceil(文字占宽/每行可用宽);
@@ -2453,7 +2470,9 @@ function runMonitor(did){
     const _inv=_chk.filter(l=>decRound(+l.decl,2)<decRound(+l.costMaxNoTax,2));
     if(_inv.length){
       const _src=(d.rawLines&&d.rawLines.length)?d.rawLines:L;
-      MODES.forEach(m=>{[false,true].forEach(sp=>{
+      /* v3.11v 多供应商草单：建议只在「按供应商分行=开」的组合里选（跨供应商合并会把别家货并进采购合同） */
+      const _multiSup=new Set(_src.map(x=>consolidatedSupplier(x.supplier||''))).size>1;
+      MODES.forEach(m=>{(_multiSup?[true]:[false,true]).forEach(sp=>{
         const t=mergeLines(_src,m.id,sp);
         const bad=t.some(l=>+l.costMaxNoTax>0&&decRound(+l.decl,2)<decRound(+l.costMaxNoTax,2));
         if(!bad&&(!_b11Sug||t.length<_b11Sug.n))_b11Sug={mode:m.id,sup:sp,n:t.length};
@@ -2542,8 +2561,10 @@ function confirmDraft(did){
   if(d.monitor&&d.monitor.block){alert('存在阻断项，先修复再锁定');return;}
    if((d.rawLines||d.lines||[]).some(l=>l._apMissing)){alert('存在 AP 缺价行（红标所示），先到「AP 价表」补价并重算，再锁定');return;}   /* v3.11 */
    d.confirmed=true;
-  /* 采购合同按一级供应商(归集后签约主体)出；明细保留二级原工厂 */
-  const suppliers=[...new Set(d.lines.map(l=>consolidatedSupplier(l.supplier)))];
+  /* 采购合同按一级供应商(归集后签约主体)出；明细保留二级原工厂
+     v3.11v 供应商集合基准改原始行(rawLines)：跨供应商归并时供应商不会被并掉，各单据份数与实际一致 */
+  const _supRaw=(d.rawLines&&d.rawLines.length)?d.rawLines:d.lines;
+  const suppliers=[...new Set(_supRaw.map(l=>consolidatedSupplier(l.supplier||'')))];
   const out=[
     {type:'报关草单',n:1},
     {type:'Invoice发票',n:1},
@@ -2557,6 +2578,8 @@ function confirmDraft(did){
     /* 2026-10-12 v2.25 报价层：供应商产品报价单(每家一份,含税采购价=cost×1.13) + 井太兰销售报价单(整票一份,售价公式价 decl) */
     /* 2026-10-14 v2.27 询价单：凭证链最早一环（井太兰→供应商要价），逐SKU、单价留空由供应商填 */
     {type:'询价单',n:suppliers.length,suppliers},
+    /* v3.11v 新增：询价单（整票）—— 客户→出口公司那一端，整票一份不按供应商拆分（明细=原始行逐行） */
+    {type:'询价单(整票)',n:1},
     {type:'供应商报价单',n:suppliers.length,suppliers},
     {type:'销售报价单',n:1}
   ];
@@ -2641,7 +2664,8 @@ function buildData(doc){
   const _foreign=!_isCNY;
   const _fx=_foreign?(_exch>0?_exch:1):1;
   const decl2cur=v=>(_foreign? (+v)/_fx : +v);
-  const lines=d.lines.map(l=>{const ent=hsEntryOf(l.hs).entry;   /* 精确10位→8位→6位前缀回退(与退税率表同口径) */
+  /* v3.11v 抽出行派生函数：跨供应商合并行还原时对成员原始行复用同一套派生逻辑(字段口径完全一致) */
+  const _derive=l=>{const ent=hsEntryOf(l.hs).entry;   /* 精确10位→8位→6位前缀回退(与退税率表同口径) */
     const map=specMap(l);
     /* 申报要素=品牌类型|出口享惠(0)|<HS_LIB.seq 要素按品类管道拼装>
        包：nm;mat;brand;sku → 4|0|手提包|100%PU|JW PEI|1C56-2
@@ -2675,7 +2699,8 @@ function buildData(doc){
       amountCur:decRound(_up4*(+l.qty),2).toFixed(2),
       boxCnt:(+l.boxCnt||0),
       /* Model 列：归并行显示该款全部 SKU(_keys)；M0 一行一款取 sku（含尺码；style 为 SPU 级无尺码，用户 09-23 确认须显示全）；显式 model 最优先 */
-      model:l.model||(l._keys&&l._keys.length?l._keys.join(','):((d.mergeMode==='M0')?(l.sku||l.style):(l.style||l.sku)))};});
+      model:l.model||(l._keys&&l._keys.length?l._keys.join(','):((d.mergeMode==='M0')?(l.sku||l.style):(l.style||l.sku)))};};
+  const lines=d.lines.map(_derive);
   const base=d.header.declDate||today();
   /* 报价单行（2026-10-12 v2.25）：逐 SKU 一行（样本口径=M0，与送货单合并口径不同）。
      purTax=不含税采购价×1.13（含税采购报价，与采购合同 taxPrice 同式）；sales=decl（售价公式价 noTax/(1-毛利)，即申报价）。
@@ -2684,8 +2709,36 @@ function buildData(doc){
     return {name:l.name||'',model:l.sku||l.style||'',mat:l.mat||'',unit:(function(){if(l.unit)return l.unit;const _fk=String(l.sku||l.style||'').split(/[,，;；]/)[0].trim();if(_fk){const si=getSku(_fk);if(si&&si.unit)return si.unit;}return '个';})(),qty:+l.qty||0,
       purTax:vatPriceOf(_sup,l.cost).toFixed(4),sales:(+l.decl||0),sup:_sup,
       nameF:fan(l.name||''),matF:fan(l.mat||''),unitF:fan(l.unit||'个')};});
+  /* v3.11v 询价/报价层：分组基准 = 原始行(rawLines) —— 明细恒 M0 逐款、合计 = 明细之和；
+     与「归并模式」「按供应商分行开关」彻底解耦：任何归并设置下都不会少供应商、合计不会与明细打架。 */
+  const _supAll=(qrows.length?[...new Set(qrows.map(q=>q.sup))]:[...new Set(lines.map(l=>consolidatedSupplier(l.supplier||'')))]);
+  const qContracts=_supAll.map((s,ci)=>{const qitems=qrows.filter(q=>q.sup===s);
+    return {supplier:s,vatLabel:vatLabelOf(s),qitems,count:qitems.length,qtyTotal:decRound(qitems.reduce((a,q)=>a+(+q.qty||0),0),0),
+      _no:((d.header&&d.header.no)||'')+'-'+(ci+1),rkNo:((d.header&&d.header.no)||'')+'-'+(ci+1)+'-RK'};});
+  /* v3.11v 整票版（客户→出口公司那一端）：不分供应商，整票一份（明细=原始行逐行） */
+  const qAllItems=qrows;
+  const qAllQtyTotal=decRound(qrows.reduce((a,q)=>a+(+q.qty||0),0),0);
+  /* v3.11v 按供应商行集合：跨供应商合并行(仅在「按供应商分行=关」时产生)按成员原始行还原，
+     避免采购合同/送货单/入库单混入别家货物；重量按数量比例分摊合并行值，保证该组合计守恒。
+     默认设置(按供应商分行=开)不存在跨供应商合并行 → 结果与旧逻辑逐字节一致。 */
+  const _rowsBySup=(function(){
+    const _m={};
+    lines.forEach(l=>{
+      const _ms=(l._members&&l._members.length>1)?l._members:null;
+      const _mix=_ms?[...new Set(_ms.map(x=>consolidatedSupplier(x.supplier||'')))]:null;
+      if(_mix&&_mix.length>1){
+        const _tot=_ms.reduce((a,x)=>a+(+x.qty||0),0);
+        _ms.forEach(m=>{
+          const _r=_derive(m);const _q=(+m.qty||0);
+          if(_tot>0){_r.gw=decRound((+l.gw||0)*(_q/_tot),3);_r.nw=decRound((+l.nw||0)*(_q/_tot),3);}
+          _r.boxCnt=(+l.boxCnt||0);
+          const s=consolidatedSupplier(m.supplier||'');(_m[s]=_m[s]||[]).push(_r);
+        });
+      } else {const s=consolidatedSupplier(l.supplier||'');(_m[s]=_m[s]||[]).push(l);}
+    });
+    return _m;})();
   /* 采购合同按一级供应商(归集后签约主体)分组；items 保留二级原工厂供对账 */
-  const contracts=[...new Set(lines.map(l=>consolidatedSupplier(l.supplier)))].map((s,ci)=>{const items=lines.filter(l=>consolidatedSupplier(l.supplier)===s).map(l=>{const tp=vatPriceOf(s,l.cost);return {...l,taxPrice:tp.toFixed(4),taxAmount:decRound(tp*(+l.qty||0),2).toFixed(2)};});
+  const contracts=_supAll.map((s,ci)=>{const items=(_rowsBySup[s]||[]).map(l=>{const tp=vatPriceOf(s,l.cost);return {...l,taxPrice:tp.toFixed(4),taxAmount:decRound(tp*(+l.qty||0),2).toFixed(2)};});
     /* 乙方信息/账户按规则自动引用：乙方=一级供应商档案, 账户=该供应商绑定的账户(owner 匹配) */
     const _pb=tier1Profile(s),_pa=acctFor((d.header&&d.header.currency)||'',s);
     return {supplier:s,vatLabel:vatLabelOf(s),items,qitems:qrows.filter(q=>q.sup===s),_no:((d.header&&d.header.no)||'')+'-'+(ci+1),rkNo:((d.header&&d.header.no)||'')+'-'+(ci+1)+'-RK',qtyTotal:decRound(items.reduce((a,l)=>a+(+l.qty||0),0),0),taxTotal:decRound(items.reduce((a,l)=>a+(+l.taxAmount||0),0),2).toFixed(2),amount:decRound(items.reduce((a,l)=>a+(+l.cost)*(+l.qty),0),2).toFixed(2),count:items.length,
@@ -2697,7 +2750,7 @@ function buildData(doc){
   if(d.sum&&+d.sum.totalGW>0)adjustResidual(lines,+d.sum.totalGW,'gw');
   /* v3.10.13 销售合同繁体硬约束: partyB 注入繁体字段(档案「销售合同(繁)」sc* 优先, 否则原值hardT兜底)——Excel/HTML/Word 三链路乙方自动繁体；原 header/d.partyB 数据零改动 */
   const _hdrOut=(function(){const _hh=d.header||{};const _b0=Object.assign({},_hh.partyB||{});const _bn=_b0.name||_hh.shipper||'';const _prof=partyProfile(_bn)||partyProfile(_hh.shipper||'')||{};_b0.nameT=_prof.scName||hardT(_bn);_b0.addrT=_prof.scAddr||hardT(_b0.addr||_prof.addr||'');_b0.contactT=_prof.scContact||hardT(_b0.contact||_prof.contact||'____________');_b0.email=_prof.scEmail||_b0.email||_prof.email||'';_b0.daddr=_prof.deliveryAddr||'';return Object.assign({},_hh,{partyB:_pbSafe(_pbTmp(_b0))});function _pbTmp(x){return x;}function _pbSafe(x){return x;}})();
-  return {header:_hdrOut,order:DB.orders.find(o=>o.id===d.ordId)||{},lines,contracts,qrows,shipperFan:fan(d.header.shipper||''),
+  return {header:_hdrOut,order:DB.orders.find(o=>o.id===d.ordId)||{},lines,contracts,qContracts,qrows,qAllItems,qAllQtyTotal,shipperFan:fan(d.header.shipper||''),
     /* 交货地点兜底（2026-10-13 用户拍板）：表头未填时默认取发货人档案地址（井太兰=东莞厚街仓），表头可覆盖 */
     deliveryPlace:(d.header&&d.header.deliveryPlace)||cleanDeliveryPlace((function(){const _pp=partyProfile((d.header&&d.header.shipper)||'')||{};return _pp.deliveryAddr||_pp.addr||'';})()),   /* v3.10.13i 交货地址优先于注册地址 */
     /* 发票号（2026-10-13 用户定稿）：只认手填 invNo，不填=空值，系统不造值；日期取发票号中年月日补全年 */
@@ -3031,7 +3084,7 @@ function builtin(name,data){
     </div>{{/each}}</div>`;
   /* ── 报价单两张（2026-10-12 v2.25）：报价层凭证，逐 SKU 一行（样本口径）；供应商版简体/销售版繁体 ── */
   if(name==='供应商报价单')return `<div style="font-size:12px;max-width:660px;margin:0 auto;font-family:'Microsoft YaHei',sans-serif">
-    {{#each contracts}}<div style="border:1px solid #999;padding:12px 16px;margin:10px 0">
+    {{#each qContracts}}<div style="border:1px solid #999;padding:12px 16px;margin:10px 0">
     <h2 style="text-align:center;margin:4px 0;font-size:16px">{{supplier}} 产品报价单</h2>
     <table border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
     <tr><th>序号</th><th>产品名称</th><th>型号</th><th>材质标准</th><th>单位</th><th>数量</th><th>单价</th></tr>
@@ -3040,7 +3093,7 @@ function builtin(name,data){
     <p style="margin:8px 0 2px;font-size:11px">报价单位：人民币元（含增值税{{vatLabel}}） &nbsp;&nbsp;&nbsp; 报价方：{{supplier}} &nbsp;&nbsp;&nbsp; 日　期：____________</p>
     </div>{{/each}}</div>`;
   if(name==='询价单')return `<div style="font-size:12px;max-width:660px;margin:0 auto;font-family:'Microsoft YaHei',sans-serif">
-    {{#each contracts}}<div style="border:1px solid #999;padding:12px 16px;margin:10px 0">
+    {{#each qContracts}}<div style="border:1px solid #999;padding:12px 16px;margin:10px 0">
     <h2 style="text-align:center;margin:4px 0;font-size:16px;letter-spacing:6px">詢　價　單</h2>
     <table border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
     <tr><th>序號</th><th>產品名稱</th><th>型號</th><th>材質標準</th><th>單位</th><th>數量</th><th>單價</th></tr>
@@ -3048,6 +3101,17 @@ function builtin(name,data){
     <tr><td colspan="5" style="text-align:right"><b>合計</b></td><td style="text-align:right"><b>{{qtyTotal}}</b></td><td></td></tr>
     </table>
     </div>{{/each}}</div>`;
+  /* v3.11v 询价单（整票）新增：客户→出口公司那一端，整票一份、不按供应商拆分（明细=原始行逐行，恒 M0） */
+  if(name==='询价单(整票)')return `<div style="font-size:12px;max-width:660px;margin:0 auto;font-family:'Microsoft YaHei',sans-serif">
+    <div style="border:1px solid #999;padding:12px 16px;margin:10px 0">
+    <p style="margin:2px 0">客　　戶：{{header.consignee}}</p>
+    <h2 style="text-align:center;margin:4px 0;font-size:16px;letter-spacing:6px">詢　價　單</h2>
+    <table border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
+    <tr><th>序號</th><th>產品名稱</th><th>型號</th><th>材質標準</th><th>單位</th><th>數量</th><th>單價</th></tr>
+    {{#each qAllItems}}<tr><td style="text-align:center">{{_i}}</td><td>{{nameF}}</td><td>{{model}}</td><td>{{matF}}</td><td style="text-align:center">{{unitF}}</td><td style="text-align:right">{{qty}}</td><td></td></tr>{{/each}}
+    <tr><td colspan="5" style="text-align:right"><b>合計</b></td><td style="text-align:right"><b>{{qAllQtyTotal}}</b></td><td></td></tr>
+    </table>
+    </div></div>`;
   if(name==='销售报价单')return `<div style="font-size:12px;max-width:660px;margin:0 auto;font-family:'Microsoft YaHei',sans-serif">
     <div style="border:1px solid #999;padding:12px 16px;margin:10px 0">
     <h2 style="text-align:center;margin:4px 0;font-size:16px">{{shipperFan}}銷售報價單</h2>
@@ -3059,6 +3123,10 @@ function builtin(name,data){
     </div></div>`;
   return '<p>未知模板</p>';
 }
+/* v3.11v 单据份数数据源分流：询价单/供应商报价单走「按原始行分组」的 qContracts(份数与合计不随归并变化)；
+   采购合同/送货单/入库单仍走 d.contracts(归并行口径, 含跨供应商合并行还原)。 */
+function _contractsKey(o){return (o.type==='供应商报价单'||o.type==='询价单')?'qContracts':'contracts';}
+function _contractsOf(o,dt){return (dt&&dt[_contractsKey(o)])||[];}
 function renderOut(){
   if(!DB.docs.length){
     document.getElementById('outArea').innerHTML='<p class="muted">确认草单后在此一次性输出整套单据。</p>';
@@ -3087,20 +3155,21 @@ function renderOut(){
       return p;
     };
     if(o.type==='国内采购合同'||o.type==='送货单'||o.type==='入库单'||o.type==='供应商报价单'||o.type==='询价单'){
+      const _cs=_contractsOf(o,dt);
       h+=`<div class="docout"><div class="toolbar" style="margin:0 0 6px">
-        <h4 style="margin:0 8px 0 0">${o.type} ×${dt.contracts.length}</h4>
+        <h4 style="margin:0 8px 0 0">${o.type} ×${_cs.length}</h4>
         <button class="small" onclick="previewDoc(${docI},${idx})">预览全部</button>
         <button class="small" onclick="downloadDoc(${docI},${idx})">下载全部</button>
         ${o.type==='国内采购合同'?'<button class="small" onclick="downloadDocWord('+docI+','+idx+')">下载Word</button>':''}
         <button class="small xbtn" onclick="downloadDocXlsx(${docI},${idx})">下载EXCEL(工作簿)</button></div>`;
       /* v3.11t 方案A: 组头保留整组按钮(上方),每份提升为独立顶层卡片+单份按钮 */
       h+='</div>';
-      dt.contracts.forEach((c,ci)=>{
-        const one=renderOne(Object.assign({},dt,{contracts:[c]}));
+      _cs.forEach((c,ci)=>{
+        const one=renderOne(Object.assign({},dt,{[_contractsKey(o)]:[c]}));
         const _sub=o.type==='国内采购合同'?('采购金额 '+c.amount):('合计数量 '+c.qtyTotal);
         h+=`<div class="docout" style="margin-bottom:10px">
           <div class="toolbar" style="margin:0 0 6px"><button class="small" onclick="previewOne(${docI},${idx},${ci})">预览此份</button>
-            <button class="small" onclick="downloadOne(${docI},${idx},${ci})">下载此份</button><b style="margin-left:6px">${ci+1}/${dt.contracts.length} · ${o.type} · ${c.supplier}</b><span style="color:var(--mut);font-size:11px">${c.count}项 · ${_sub}${o.type==='入库单'?' · 入库单号 '+c.rkNo:''}</span></div>
+            <button class="small" onclick="downloadOne(${docI},${idx},${ci})">下载此份</button><b style="margin-left:6px">${ci+1}/${_cs.length} · ${o.type} · ${c.supplier}</b><span style="color:var(--mut);font-size:11px">${c.count}项 · ${_sub}${o.type==='入库单'?' · 入库单号 '+c.rkNo:''}</span></div>
           <div style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:#111;font-size:11px">${one}</div></div>`;
       });
       return;
@@ -3109,6 +3178,7 @@ function renderOut(){
     const stillBroken=isBroken(preview);
     h+=`<div class="docout"><div class="toolbar" style="margin:0 0 6px">
         <h4 style="margin:0 8px 0 0">${o.type} ${o.n>1?`×${o.n}`:''}</h4>
+        ${o.type==='询价单(整票)'?'<span style="color:var(--mut);font-size:11px;margin-right:10px">'+(dt.qAllItems||[]).length+'项 · 合计数量 '+dt.qAllQtyTotal+'</span>':''}
         <button class="small" onclick="previewDoc(${docI},${idx})">预览</button>
         <button class="small" onclick="downloadDoc(${docI},${idx})">下载</button>
         ${o.type==='销售合同'?`<button class="small" onclick="downloadDocWord(${docI},${idx})">下载Word</button>`:''}
@@ -3331,9 +3401,9 @@ function renderCenter(){
 /* v3.11t 单份预览/下载: 多供应商单据每份独立卡片用;只渲染/下载指定那份,不动原整组函数 */
 function previewOne(docI,idx,ci){
   try{
-    const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),c=data.contracts[ci];
+    const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),c=_contractsOf(o,data)[ci];
     if(!c){alert('未找到该份单据');return;}
-    const _h=safeRender(o.type,Object.assign({},data,{contracts:[c]}));
+    const _h=safeRender(o.type,Object.assign({},data,{[_contractsKey(o)]:[c]}));
     document.getElementById('prevTitle').textContent=o.type+' · '+c.supplier;
     document.getElementById('prevFrame').srcdoc=_h;
     document.getElementById('prevModal').classList.add('open');
@@ -3342,9 +3412,9 @@ function previewOne(docI,idx,ci){
 }
 function downloadOne(docI,idx,ci){
   try{
-    const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),c=data.contracts[ci];
+    const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),c=_contractsOf(o,data)[ci];
     if(!c){alert('未找到该份单据');return;}
-    const _h=safeRender(o.type,Object.assign({},data,{contracts:[c]}));
+    const _h=safeRender(o.type,Object.assign({},data,{[_contractsKey(o)]:[c]}));
     const _no=c._no||exportNo(data);
     dl(_no+'_'+o.type+'_'+c.supplier,_h);
     dcLog('dl',doc.dftId,o.type,'单份·'+c.supplier,_h);
@@ -3359,11 +3429,12 @@ function previewDoc(docI,idx){_cur={doc:docI,idx};const doc=DB.docs[docI];const 
   dcLog('gen',doc.dftId,o.type,'预览',_h);}
 function closePrev(){document.getElementById('prevModal').classList.remove('open');}
 function downloadDoc(docI,idx){const doc=DB.docs[docI];const o=doc.out[idx];const data=buildData(doc);
-  if(o.type==='国内采购合同'){if(!requireAcctAll(data))return;var _first='';data.contracts.forEach(c=>{const one=safeRender(o.type,data,{contracts:[c]});if(!_first)_first=one;dl((c._no||exportNo(d))+'_采购合同_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'Word×'+data.contracts.length,_first);return;}
-  /* 送货单/入库单/供应商报价单（v2.25）：每家一级供应商一份，文件名带供应商 */
-  if(o.type==='供应商报价单'||o.type==='询价单'){var _fq='';data.contracts.forEach((c,ci)=>{const one=safeRender(o.type,data,{contracts:[c]});if(!_fq)_fq=one;dl(o.type==='询价单'?(docLabel(o.type)+'_'+(data.contracts.length>1?(ci+1)+'_':'')+dtStamp()):(o.type+'_'+supShort(c.supplier)+'_'+dtStamp()),one);}); /* v3.3 询价单文件名不带公司名 */dcLog('dl',doc.dftId,o.type,'HTML×'+data.contracts.length,_fq);return;}
-  if(o.type==='送货单'||o.type==='入库单'){var _fv='';data.contracts.forEach(c=>{const one=safeRender(o.type,data,{contracts:[c]});if(!_fv)_fv=one;dl((c._no||exportNo(data))+'_'+o.type+'_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'HTML×'+data.contracts.length,_fv);return;}
-  const _h=safeRender(o.type,data);dcLog('dl',doc.dftId,o.type,'Word',_h);dl((o.type==='报关草单'?exportFname(data)+'_报关草单':(o.type==='销售报价单'?docLabel(o.type)+'_'+dtStamp():exportNo(data)+'_'+docLabel(o.type))),_h);}
+  if(o.type==='国内采购合同'){if(!requireAcctAll(data))return;var _first='';const _cp=data.contracts||[];_cp.forEach(c=>{const one=safeRender(o.type,Object.assign({},data,{contracts:[c]}));if(!_first)_first=one;dl((c._no||exportNo(data))+'_采购合同_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'Word×'+_cp.length,_first);return;}
+  /* 送货单/入库单/供应商报价单（v2.25）：每家一级供应商一份，文件名带供应商
+     v3.11v 修正：safeRender 的第3参 extraData 不参与 {{#each}} 展开(实测每份文件会含全部供应商)，改为合并进 data */
+  if(o.type==='供应商报价单'||o.type==='询价单'){var _fq='';const _cs=_contractsOf(o,data);_cs.forEach((c,ci)=>{const one=safeRender(o.type,Object.assign({},data,{[_contractsKey(o)]:[c]}));if(!_fq)_fq=one;dl(o.type==='询价单'?(docLabel(o.type)+'_'+(_cs.length>1?(ci+1)+'_':'')+dtStamp()):(o.type+'_'+supShort(c.supplier)+'_'+dtStamp()),one);}); /* v3.3 询价单文件名不带公司名 */dcLog('dl',doc.dftId,o.type,'HTML×'+_cs.length,_fq);return;}
+  if(o.type==='送货单'||o.type==='入库单'){var _fv='';const _cs2=data.contracts||[];_cs2.forEach(c=>{const one=safeRender(o.type,Object.assign({},data,{contracts:[c]}));if(!_fv)_fv=one;dl((c._no||exportNo(data))+'_'+o.type+'_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'HTML×'+_cs2.length,_fv);return;}
+  const _h=safeRender(o.type,data);dcLog('dl',doc.dftId,o.type,'Word',_h);dl((o.type==='报关草单'?exportFname(data)+'_报关草单':((o.type==='销售报价单'||o.type==='询价单(整票)')?docLabel(o.type)+'_'+dtStamp():exportNo(data)+'_'+docLabel(o.type))),_h);}
 function downloadCurrent(){const {doc,idx}=_cur;downloadDoc(doc,idx);}
 /* 通用下载：Chrome 127+ 对 URL.createObjectURL 的 Blob 同步下载会弹"需下载权限"。
    统一走 DataURL(FileReader)绕过。注：DataURL 不受 URL 长度限制影响（实际可到 50MB+）。 */
@@ -4047,6 +4118,20 @@ function xlsInquiry(c,d){
   hardSheetCells(_ws,hardT);   /* v3.10.14c 导出关卡: 询价单必须繁体(英文原样) */
   return _ws;
 }
+/* v3.11v 询价单（整票）Excel：客户→出口公司那一端，整票一份不按供应商拆分（明细=原始行逐行） */
+function xlsInquiryAll(d){
+  const R=[]; const MG=[]; let r=0; const C=7;
+  const row=t=>{putCell(R,r,0,t);addMerge(MG,r,0,C-1);r++;};
+  R[r]=R[r]||[];R[r][0]={t:'s',v:'詢　價　單',s:{font:{name:'宋体',sz:16,bold:true},alignment:{horizontal:'center',vertical:'center',wrapText:true}}};addMerge(MG,r,0,C-1);r++;
+  row('客　　戶：'+((d.header||{}).consignee||''));   /* 面向客户：抬头带客户名(consignee=客户方) */
+  ['序號','產品名稱','型號','材質標準','單位','數量','單價'].forEach((h,i)=>putCell(R,r,i,h)); r++;
+  (d.qAllItems||[]).forEach((q,i)=>{ [i+1,q.nameF,q.model,q.matF,q.unitF,q.qty,''].forEach((v,j)=>putCell(R,r,j,v)); r++;});
+  putCell(R,r,0,'合計'); addMerge(MG,r,0,4); putCell(R,r,5,d.qAllQtyTotal!=null?d.qAllQtyTotal:''); putCell(R,r,6,''); r++;
+  const _ws=xwsFrom(R,MG,[{wch:6},{wch:16},{wch:22},{wch:14},{wch:8},{wch:10},{wch:12}]);
+  autoHeightsSheetJS(_ws);
+  hardSheetCells(_ws,hardT);   /* v3.10.14c 导出关卡: 询价单必须繁体(英文原样) */
+  return _ws;
+}
 function xlsQuoteSales(d){
   const R=[]; const MG=[]; let r=0; const C=7;
   const row=t=>{putCell(R,r,0,t);addMerge(MG,r,0,C-1);r++;};
@@ -4059,7 +4144,7 @@ function xlsQuoteSales(d){
   hardSheetCells(_ws,hardT);   /* v3.10.14c 导出关卡: 销售报价单必须繁体(英文原样) */
   return _ws;
 }
-function xlsSheetFor(type,d){ if(type==='报关草单') return xlsCur(d); if(type==='国内采购合同') return null; if(type==='送货单'||type==='入库单') return null; if(type==='供应商报价单') return null; if(type==='询价单') return null; if(type==='销售报价单') return xlsQuoteSales(d); if(type==='销售合同') return xlsSalesContract(d); return xlsTable(type,d); }
+function xlsSheetFor(type,d){ if(type==='报关草单') return xlsCur(d); if(type==='国内采购合同') return null; if(type==='送货单'||type==='入库单') return null; if(type==='供应商报价单') return null; if(type==='询价单') return null; if(type==='询价单(整票)') return xlsInquiryAll(d); if(type==='销售报价单') return xlsQuoteSales(d); if(type==='销售合同') return xlsSalesContract(d); return xlsTable(type,d); }
 /* ========== A4 打印设置（2026-09-07）==========
    只注入打印层参数(paperSize/orientation/fitToPage/边距/居中/打印区域)，
    不触碰单元格内容/样式/合并 —— 屏幕显示 100% 不变，仅 Ctrl+P 打印时生效。
@@ -4218,7 +4303,7 @@ function supShort(sv){const _p=tier1Profile(sv||'');const _s=_p&&String(_p.short
 /* 导出时间戳：YYYYMMDD_HHmm（报价单类文件名用，同天多版不撞名） */
 function dtStamp(){const n=new Date(),z=x=>String(x).padStart(2,'0');return ''+n.getFullYear()+z(n.getMonth()+1)+z(n.getDate())+'_'+z(n.getHours())+z(n.getMinutes());}
 /* v3.5 导出文件名/sheet名与内容语言一致: 内容繁体的单证命名也用繁体(内部type值不变) */
-function docLabel(t){return t==='询价单'?'詢價單':(t==='销售报价单'?'銷售報價單':(t==='销售合同'?'銷售合同':t));}
+function docLabel(t){return t==='询价单'?'詢價單':(t==='询价单(整票)'?'詢價單(整票)':(t==='销售报价单'?'銷售報價單':(t==='销售合同'?'銷售合同':t)));}
 function exportNo(d){
   const H=(d&&d.header)||{};
   return String(H.no||'').replace(/[,，]/g,'-').replace(/[\\/:*?"<>|]/g,'').trim()||'未编合同号';
@@ -4270,7 +4355,8 @@ function downloadDocXlsx(docI,idx){
       const doc=DB.docs[docI]; const o=doc.out[idx]; const d=buildData(doc);
       const _PUR=['国内采购合同','送货单','入库单'];
       const _QT=['供应商报价单','询价单'];
-      const _fx=(o.type==='报关草单')?(exportFname(d)+'_报关草单'):((o.type==='销售报价单')?(docLabel(o.type)+'_'+dtStamp()):((o.type==='询价单')?(docLabel(o.type)+'_'+dtStamp()):((_QT.indexOf(o.type)>=0)?(o.type+((d.contracts&&d.contracts.length===1)?('_'+supShort(d.contracts[0].supplier)):'')+'_'+dtStamp()):(((_PUR.indexOf(o.type)>=0)&&d.contracts&&d.contracts.length===1)?((d.contracts[0]._no||exportNo(d))+'_'+docLabel(o.type)):(exportNo(d)+'_'+docLabel(o.type)))))); /* v3.3 询价单文件名不带公司名; v3.5 繁体 */
+      const _cs0=_contractsOf(o,d);
+      const _fx=(o.type==='报关草单')?(exportFname(d)+'_报关草单'):((o.type==='销售报价单')?(docLabel(o.type)+'_'+dtStamp()):((o.type==='询价单')?(docLabel(o.type)+'_'+dtStamp()):((o.type==='询价单(整票)')?(docLabel(o.type)+'_'+dtStamp()):((_QT.indexOf(o.type)>=0)?(o.type+((_cs0&&_cs0.length===1)?('_'+supShort(_cs0[0].supplier)):'')+'_'+dtStamp()):(((_PUR.indexOf(o.type)>=0)&&d.contracts&&d.contracts.length===1)?((d.contracts[0]._no||exportNo(d))+'_'+docLabel(o.type)):(exportNo(d)+'_'+docLabel(o.type))))))); /* v3.3 询价单文件名不带公司名; v3.5 繁体; v3.11v 询价/报价层份数改用 qContracts */
       dcLog('dl',doc.dftId,o.type,'Excel',safeRender(o.type,d));
       if(o.type==='国内采购合同'){
         if(!requireAcctAll(d))return;   /* v3.11u */
@@ -4279,8 +4365,13 @@ function downloadDocXlsx(docI,idx){
         return;
       }
       /* 送货单/入库单/供应商报价单（v2.25）：每家一级供应商一份 sheet */
+      if(o.type==='询价单(整票)'){   /* v3.11v 整票版：客户→出口公司那一端，整票一份不按供应商拆分 */
+        const wbv=XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wbv,xlsInquiryAll(d),sheetName(docLabel(o.type)));
+        a4InjectDownload(wbv,_fx,o.type); return;
+      }
       if(o.type==='送货单'||o.type==='入库单'||o.type==='供应商报价单'||o.type==='询价单'){
-        const wbv=XLSX.utils.book_new(); d.contracts.forEach((c,ci)=>{ const wsV=(o.type==='供应商报价单')?xlsQuoteSupplier(c,d):((o.type==='询价单')?xlsInquiry(c,d):xlsVoucher(o.type,c,d)); XLSX.utils.book_append_sheet(wbv,wsV,(o.type==='询价单')?sheetName(docLabel(o.type)+((d.contracts.length>1)?'_'+(ci+1):'')):sheetName(o.type+'_'+c.supplier)); }); /* v3.3 询价单sheet名不带公司名; v3.5 繁体 */
+        const wbv=XLSX.utils.book_new(); _cs0.forEach((c,ci)=>{ const wsV=(o.type==='供应商报价单')?xlsQuoteSupplier(c,d):((o.type==='询价单')?xlsInquiry(c,d):xlsVoucher(o.type,c,d)); XLSX.utils.book_append_sheet(wbv,wsV,(o.type==='询价单')?sheetName(docLabel(o.type)+((_cs0.length>1)?'_'+(ci+1):'')):sheetName(o.type+'_'+c.supplier)); }); /* v3.3 询价单sheet名不带公司名; v3.5 繁体 */
         a4InjectDownload(wbv,_fx,o.type); return;
       }
       const wb=XLSX.utils.book_new();
