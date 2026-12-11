@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261211：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261211：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -5022,7 +5022,7 @@ function buildSharedConfig(){
 function expSharedConfig(){
   const data=buildSharedConfig();
   _dl(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'export-doc-v3_config.json');
-  DB._bankDirty=false;save();updCloudBadge(); /* v3.10.14g 导出即视为已交付发布, 清脏恢复同步 */
+  DB._bankDirty=false;DB._blDirty=false;save();updCloudBadge(); /* 导出/发布即视为已交付, 清脏恢复同步 */
 }
 /* GitHub 发布凭证(受限PAT，仅本仓库 contents 写)：保存到本浏览器 */
 function saveGhTokenVal(v){const t=(v==null?'':String(v)).trim();if(t)localStorage.setItem('v3.ghToken',t);else localStorage.removeItem('v3.ghToken');alert(t?'✅ 已保存发布凭证(仅存本浏览器)':'已清除发布凭证');updCloudBadge();}
@@ -5052,7 +5052,7 @@ function publishConfig(){
         throw new Error('HTTP '+r.status+' '+m);
       });
     })
-    .then(()=>{DB._bankDirty=false;save();alert('✅ 已发布到云端（'+cfg._at.slice(0,16)+'）。全公司人员下次打开/刷新系统即自动同步。');updCloudBadge();renderSetBody();})
+    .then(()=>{DB._bankDirty=false;DB._blDirty=false;save();alert('✅ 已发布到云端（'+cfg._at.slice(0,16)+'）。全公司人员下次打开/刷新系统即自动同步。');updCloudBadge();renderSetBody();})
     .catch(e=>alert('发布失败：'+e.message));
 
 }
@@ -5078,7 +5078,9 @@ function blAdd(){
   const k=prompt('匹配关键词（行供应商名包含即命中，如「贝蒙沃森」）：',n.trim().replace(/（深圳）.*$/,'').slice(0,6));if(!k||!k.trim())return;
   const rs=prompt('原因/备注：','不合规供应商，禁止合规出口');
   (DB.complianceBL=DB.complianceBL||[]).push({name:n.trim(),key:k.trim(),reason:(rs||'').trim(),date:today()});
+  DB._blDirty=true;   /* v3.11y 本地新增未发布: 跳过云端覆盖, 防止刷新后名单被冲掉 */
   save();if(typeof renderSetBody==='function')renderSetBody();
+  try{updCloudBadge();}catch(e){}
 }
 function blDel(i){
   const item=blList()[i];if(!confirm('删除该黑名单项？删除后相关供应商恢复可合规出口。'))return;
@@ -5088,7 +5090,8 @@ function blDel(i){
   }else{
     (DB.complianceBL=DB.complianceBL||[]).splice(i,1);
   }
-  save();if(typeof renderSetBody==='function')renderSetBody();
+  save();DB._blDirty=true;if(typeof renderSetBody==='function')renderSetBody();   /* v3.11y 墓碑改动同样置脏 */
+  try{updCloudBadge();}catch(e){}
 }
 /* v3.11c AP 价表维护(录入/批量导入/删除,写 DB.apPrices 覆盖层+priceLog 留痕) */
 function apPriceAdd(){
@@ -5537,8 +5540,10 @@ function mergeSharedCfg(cfg){
   if(Array.isArray(cfg.extraSup2)&&cfg.extraSup2.length)DB.extraSup2=union(DB.extraSup2,cfg.extraSup2);
   if(Array.isArray(cfg.hiddenParties))DB.hiddenParties=union(DB.hiddenParties,cfg.hiddenParties);
   if(Array.isArray(cfg.hiddenSup2))DB.hiddenSup2=union(DB.hiddenSup2,cfg.hiddenSup2);
-  if(Array.isArray(cfg.complianceBL))DB.complianceBL=cfg.complianceBL.slice();   /* v3.11s 云端优先 */
-  if(Array.isArray(cfg.complianceBLDeleted))DB.complianceBLDeleted=cfg.complianceBLDeleted.slice();   /* 墓碑云端优先: 删除同步全员 */
+  if(!DB._blDirty){   /* v3.11y 黑名单有本地改动未发布: 跳过云端覆盖(与银行账户 _bankDirty 同机制) */
+    if(Array.isArray(cfg.complianceBL))DB.complianceBL=cfg.complianceBL.slice();
+    if(Array.isArray(cfg.complianceBLDeleted))DB.complianceBLDeleted=cfg.complianceBLDeleted.slice();
+  }
   if(cfg.prefOverride)DB.prefOverride=Object.assign({},cfg.prefOverride,DB.prefOverride);
   if(Array.isArray(cfg.prefHidden))DB.prefHidden=union(DB.prefHidden,cfg.prefHidden);
   if(cfg.brandTypeMap)DB.brandTypeMap=Object.assign({},cfg.brandTypeMap,DB.brandTypeMap);
@@ -5562,6 +5567,7 @@ function mergeSharedCfg(cfg){
 function updCloudBadge(){
   const b=document.getElementById('cloudBadge');if(!b)return;
   if(DB._bankDirty){b.textContent='⚠ 银行账户有本地改动未发布';b.style.color='var(--warn)';return;}   /* v3.10.14g */
+  if(DB._blDirty){b.textContent='⚠ 黑名单有本地改动未发布';b.style.color='var(--warn)';return;}   /* v3.11y */
   const sc=DB._sharedCfg;
   b.textContent=sc&&sc.ok?('✅ 配置已同步'+(sc.at?' '+sc.at.slice(11,16):'')):(DB._sharedCfgErr?'⚠ 配置拉取失败(点击重试)':'☁ 配置同步中…');
   b.style.color=sc&&sc.ok?'var(--ok)':(DB._sharedCfgErr?'var(--warn)':'var(--mut)');
