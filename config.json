@@ -1,6 +1,6 @@
 {
   "_v": "export-doc-v3-config",
-  "_at": "2026-12-10T09:35:18.443Z",
+  "_at": "2026-12-11T07:15:53.726Z",
   "parties": {
     "shippers": [
       "井太兰(东莞)贸易有限公司",
@@ -113,7 +113,8 @@
       "tel": "/",
       "phone": "/",
       "shr": "黄新娣",
-      "vatType": "gen"
+      "vatType": "gen",
+      "short": "ZY"
     },
     "Lo Monte International Limited": {
       "addr": "广州",
@@ -137,7 +138,8 @@
       "phone": "/",
       "shr": "李博",
       "originCode": "44199 ",
-      "originName": "东莞"
+      "originName": "东莞",
+      "short": "JHBO"
     }
   },
   "extraSup2": [],
@@ -229,7 +231,18 @@
       "owner": "广州自衍空间科创有限公司",
       "swift": "",
       "bankT": "中國銀行廣州民營科技園支行",
-      "nameT": "廣州自衍空間科創有限公司"
+      "nameT": ""
+    },
+    {
+      "cur": "CNY 人民币",
+      "pay": "T/T",
+      "account": "",
+      "bank": "********************************",
+      "name": "佳贺博旸(东莞)商贸有限公司",
+      "no": "************",
+      "bankT": "",
+      "nameT": "",
+      "owner": "佳贺博旸(东莞)商贸有限公司"
     }
   ],
   "complianceBL": [],
