@@ -1,6 +1,6 @@
 {
   "_v": "export-doc-v3-config",
-  "_at": "2026-12-13T01:44:46.355Z",
+  "_at": "2026-12-13T01:51:56.378Z",
   "parties": {
     "shippers": [
       "井太兰(东莞)贸易有限公司",
@@ -45,7 +45,11 @@
         "contact": "馬金火",
         "email": "majinhuo@leading-trade.com",
         "priceSetId": "D",
-        "rate": 0.2
+        "rate": 0.2,
+        "contactS": "",
+        "tel": "",
+        "phone": "",
+        "payTerm": "月結"
       },
       "JW PEI AP LIMITED": {
         "addr": "UNIT 1102 11/F29 AUSTIN ROADTSIM SHA TSUI KL",
@@ -55,7 +59,8 @@
         "contactS": "",
         "tel": "",
         "phone": "",
-        "email": ""
+        "email": "",
+        "payTerm": "收到提單後7天內付全款"
       },
       "Soyama limited": {
         "addr": "ROOM 30 34/F TIMES SQUARE TOWER ONE 1 MATHESON STREET CAUSEWAY BAY HK",
@@ -66,7 +71,11 @@
         "contact": "徐芳芳",
         "email": "product@soyamagroup.com",
         "priceSetId": "D",
-        "rate": 0.15
+        "rate": 0.15,
+        "contactS": "",
+        "tel": "",
+        "phone": "",
+        "payTerm": "月結"
       },
       "深圳祥拓国际贸易有限公司": {
         "addr": "深圳市南山区粤海街道科技园社区科苑路6号科技园工业大厦E658",
