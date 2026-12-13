@@ -2845,7 +2845,14 @@ function replaceEach(html,data){
   const rep=list.map((it,idx)=>replaceEach(body,Object.assign({},data,it,{_i:idx+1}))).join('');
   return replaceEach(before+rep+after,data);
 }
-function renderTpl(html,data){return replaceEach(html,data);}
+function renderTpl(html,data){
+  let out=replaceEach(html,data);
+  /* v3.11ac 账期动态兜底: 用户自定义销售合同模板里写死的「货款/貨款：月结/月結。」强制替换为档案账期。
+     只匹配这一处精确文案, 其他模板内容与个性化版式全部保留; 不动用户模板数据(铁律1)。 */
+  const _pt=data&&data.header&&data.header.payTermT;
+  if(_pt)out=out.replace(/(貨款：|货款：)\s*(?:月結|月结)(?=。)/g,function(m,p1){return p1+_pt;});
+  return out;
+}
 /* 内置模板（报关草单按 ASN2608001523 官方报关单格式对齐；其余 4 类为标准贸易单据格式） */
 const TPL_REV='20260902'; // 内置模板版本戳：用户保存的自定义模板须带此戳才生效，否则回退最新内置（根治"内置更新被旧本地快照覆盖"）
 function tplOf(k){const t=DB.templates[k];return (t&&typeof t==='object'&&t.v===TPL_REV)?t.h:null;}
