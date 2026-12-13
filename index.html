@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261211：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261213：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -2789,7 +2789,12 @@ function buildData(doc){
   if(d.sum&&+d.sum.totalNW>0)adjustResidual(lines,+d.sum.totalNW,'nw');
   if(d.sum&&+d.sum.totalGW>0)adjustResidual(lines,+d.sum.totalGW,'gw');
   /* v3.10.13 销售合同繁体硬约束: partyB 注入繁体字段(档案「销售合同(繁)」sc* 优先, 否则原值hardT兜底)——Excel/HTML/Word 三链路乙方自动繁体；原 header/d.partyB 数据零改动 */
-  const _hdrOut=(function(){const _hh=d.header||{};const _b0=Object.assign({},_hh.partyB||{});const _bn=_b0.name||_hh.shipper||'';const _prof=partyProfile(_bn)||partyProfile(_hh.shipper||'')||{};_b0.nameT=_prof.scName||hardT(_bn);_b0.addrT=_prof.scAddr||hardT(_b0.addr||_prof.addr||'');_b0.contactT=_prof.scContact||hardT(_b0.contact||_prof.contact||'____________');_b0.email=_prof.scEmail||_b0.email||_prof.email||'';_b0.daddr=_prof.deliveryAddr||'';return Object.assign({},_hh,{partyB:_pbSafe(_pbTmp(_b0))});function _pbTmp(x){return x;}function _pbSafe(x){return x;}})();
+  const _hdrOut=(function(){const _hh=d.header||{};const _b0=Object.assign({},_hh.partyB||{});const _bn=_b0.name||_hh.shipper||'';const _prof=partyProfile(_bn)||partyProfile(_hh.shipper||'')||{};_b0.nameT=_prof.scName||hardT(_bn);_b0.addrT=_prof.scAddr||hardT(_b0.addr||_prof.addr||'');_b0.contactT=_prof.scContact||hardT(_b0.contact||_prof.contact||'____________');_b0.email=_prof.scEmail||_b0.email||_prof.email||'';  _b0.daddr=_prof.deliveryAddr||'';
+  /* v3.11aa 货款账期: 按客户(甲方 partyA=consignee)档案 payTerm 取值→硬转繁体; 未维护回落「月結」 */
+  const _cust=String((_hh.partyA&&_hh.partyA.name)||_hh.consignee||'').trim();
+  const _cprof=_cust?partyProfile(_cust):null;
+  const _payTermT=hardT(String((_cprof&&_cprof.payTerm)||'').trim()||'月結');
+  return Object.assign({},_hh,{partyB:_pbSafe(_pbTmp(_b0)),payTermT:_payTermT});function _pbTmp(x){return x;}function _pbSafe(x){return x;}})();
   return {header:_hdrOut,order:DB.orders.find(o=>o.id===d.ordId)||{},lines,contracts,qContracts,qrows,qAllItems,qAllQtyTotal,shipperFan:fan(d.header.shipper||''),
     /* 交货地点兜底（2026-10-13 用户拍板）：表头未填时默认取发货人档案地址（井太兰=东莞厚街仓），表头可覆盖 */
     deliveryPlace:(d.header&&d.header.deliveryPlace)||cleanDeliveryPlace((function(){const _pp=partyProfile((d.header&&d.header.shipper)||'')||{};return _pp.deliveryAddr||_pp.addr||'';})()),   /* v3.10.13i 交货地址优先于注册地址 */
@@ -3039,7 +3044,7 @@ function builtin(name,data){
     <p style="margin:2px 0">由買方全權負責貨物投保，保險範圍覆蓋貨物離開裝運港貨櫃後至目的港的全部風險，賣方配合提供投保所需全部資料，保險費由買方承擔。</p>
     <h3 style="margin:10px 0 4px;font-size:14px">第四條 履約期限及方式</h3>
     <p style="margin:2px 0">一、固定履約期限（均為工作日）</p>
-    <p style="margin:2px 0">1.貨款：月結。</p>
+    <p style="margin:2px 0">1.貨款：{{header.payTermT}}。</p>
     <p style="margin:2px 0">二、固定履約方式</p>
     <p style="margin:2px 0">1.付款方式：唯一方式為T/T電匯，所有貨款均支付至本合同約定的賣方銀行賬戶，否則視為未付款。</p>
     <p style="margin:2px 0">銀行資訊：</p>
@@ -4002,7 +4007,7 @@ function xlsSalesContract(d){
   /* 第四條 履約期限及方式 */
   full(' 第四條 履約期限及方式');
   full(' 一、固定履約期限（均為工作日）');
-  full('1.貨款：月結。');
+  full('1.貨款：'+(H.payTermT||'月結')+'。');   /* v3.11aa 账期按客户档案可配置, 已由 buildData 硬转繁体 */
   full(' 二、固定履約方式');
   full('1.付款方式：唯一方式為T/T電匯，所有貨款均支付至本合同約定的賣方銀行賬戶，否則視為未付款。');
   full('銀行資訊：');
@@ -4921,6 +4926,8 @@ function partyEditSave(t,di){
   if(t==='shipper'){updCode(di,'usci',gv('pe_usci'));updCode(di,'reg',gv('pe_reg'));}
   if(t==='buyer'){setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'deliveryAddr',gv('pe_daddr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13e 采购主体字段完善: 存入按名称键控的共享档案表, 与发货人同名即同一份档案 */
      else {setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
+  /* v3.11aa 客户货款账期: 录入简体保存即硬转繁体(销售合同导出必繁), 留空=回落默认月結 */
+  if(t==='consignee'){const _pt=gv('pe_payTerm');setPartyProfile(nv,'payTerm',_pt?hardT(_pt):'');}
   partyEdit=null;renderSetBody();
 }
 /* 采购主体 */
@@ -5284,10 +5291,10 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'—')}</td><td>${esc(p.delivery
       </div>
       <div class="cd">
         <div class="hd"><div class="bar" style="background:#1D9E75"></div><p class="ttl">境外收货人</p><span class="cnt">${consignees.length} 个</span></div>
-        <div style="overflow-x:auto"><table><tr><th style="width:14%">名称</th><th style="width:24%">地址(销售合同甲方/客户发票抬头)</th><th style="width:8%">联系人</th><th style="width:8%">联系人(简体)</th><th style="width:10%">手机</th><th style="width:10%">电话</th><th style="width:14%">邮箱</th><th style="width:12%">操作</th></tr><tbody>
+        <div style="overflow-x:auto"><table><tr><th style="width:12%">名称</th><th style="width:20%">地址(销售合同甲方/客户发票抬头)</th><th style="width:7%">联系人</th><th style="width:7%">联系人(简体)</th><th style="width:8%">手机</th><th style="width:8%">电话</th><th style="width:11%">邮箱</th><th style="width:11%">货款账期(销售合同)</th><th style="width:10%">操作</th></tr><tbody>
           ${consignees.map((s,i)=>{const di=DB.parties.consignees.indexOf(s);const p=partyProfile(s);const ed=partyEdit&&partyEdit.t==='consignee'&&partyEdit.di===di;
-if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><button class="btn add" onclick="partyEditSave('consignee',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
-return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td><button class="btn" onclick="partyEditOn('consignee',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该收货人?'))delParty('consignee',${di})">删除</button></td></tr>`;}).join('')}
+if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><input id="pe_payTerm" value="${esc(p.payTerm||'')}" placeholder="如 月結30天" title="销售合同「货款」条款；存繁体，导出即繁体；留空默认月結"></td><td><button class="btn add" onclick="partyEditSave('consignee',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
+return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td>${esc(p.payTerm||'<span class="muted">月結(默认)</span>')}</td><td><button class="btn" onclick="partyEditOn('consignee',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该收货人?'))delParty('consignee',${di})">删除</button></td></tr>`;}).join('')}
         </tbody></table></div>
         <div class="add"><input id="newParty_consignee" placeholder="+ 新增境外收货人"><button class="btn add" onclick="addParty('consignee')">添加</button></div>
       </div>
