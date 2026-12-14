@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261213：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261214：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -389,7 +389,7 @@ async function purchaseTplDownload(d,suffix,onlyIdx){
   }
   outWb.worksheets.forEach(function(w){ hardExcelCells(w,jianAll); });   /* v3.10.14 导出关卡: 国内采购合同必须简体 */
   outWb.worksheets.forEach(function(w){ applyA4PageSetup(w,'国内采购合同'); });
-  sealWorkbookAll(outWb);
+  sealWorkbookAll(outWb,H.shipper||'');   /* v3.11ad 按境内发货人取章 */
   var b=await outWb.xlsx.writeBuffer();
   _dl(new Blob([b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),(suffix||'国内采购合同')+'.xlsx');
 }
@@ -3000,7 +3000,7 @@ function builtin(name,data){
     {{#each lines}}<tr><td>N/M</td><td>{{name}}</td><td>{{model}}</td><td>{{qty}}</td><td>{{declCur}}</td><td>{{amountCur}}</td></tr>{{/each}}
     <tr><td colspan="5">总计{{cur}}:</td><td>{{totalAmountCur}}</td></tr>
     <tr><td colspan="5">TOTAL:{{cur}}</td><td>{{totalAmountCur}}</td></tr>
-    <tr><td colspan="2">Marks</td><td colspan="2">Country Of Origin:</td><td colspan="2">China</td></tr></table>${sealBlockHtml()}`;
+    <tr><td colspan="2">Marks</td><td colspan="2">Country Of Origin:</td><td colspan="2">China</td></tr></table>${sealBlockHtml((data&&data.header&&data.header.shipper)||'')}`;
   if(name==='客户发票')return hardT(head+`<p>Invoice No: {{invNoF}} &nbsp; DATE: {{invDateF}} &nbsp; Terms of Pay: {{header.tradeTerm}} &nbsp; To Messrs: {{header.consignee}}</p>
     <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;font-size:12px">
     <tr><th>Mark &amp; No</th><th>Description</th><th>Model</th><th>Quantity</th><th>Unit price</th><th>Amount</th></tr>
@@ -3017,7 +3017,7 @@ function builtin(name,data){
     <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;font-size:12px">
     <tr><th>Ctn.No.</th><th>Description</th><th>Model</th><th>Ge.Crate(CTN)</th><th>Ge.Quantity</th><th>G.W. (KG)</th><th>N.W. (KG)</th></tr>
     {{#each lines}}<tr><td>N/M</td><td>{{name}}</td><td>{{model}}</td><td>{{boxCnt}}</td><td>{{qty}}</td><td>{{gw}}</td><td>{{nw}}</td></tr>{{/each}}
-    <tr><td colspan="3">Total</td><td>{{boxCount}}</td><td>{{totalQty}}</td><td>{{totalGW}}</td><td>{{totalNW}}</td></tr></table>${sealBlockHtml()}`;
+    <tr><td colspan="3">Total</td><td>{{boxCount}}</td><td>{{totalQty}}</td><td>{{totalGW}}</td><td>{{totalNW}}</td></tr></table>${sealBlockHtml((data&&data.header&&data.header.shipper)||'')}`;
   if(name==='销售合同'){
     const _tm=String((data&&data.header&&data.header.transMode)||'').replace(/^\d+\s*/,'').replace(/航空运输|空运/g,'空運').replace(/水路运输|海运/g,'水路運輸').replace(/陆运/g,'陸運');
     const _cc=String((data&&data.header&&data.header.currency)||'CNY 人民币');
@@ -4373,7 +4373,7 @@ async function composeSetWorkbook(doc,prefix){
     }
     /* A4 打印设置注入(所有 sheet, 屏幕显示不受影响) */
     ej.worksheets.forEach(function(w){ applyA4PageSetup(w, w.name.replace(/^(set\d+_)/,'')); });
-    sealWorkbookAll(ej);
+    sealWorkbookAll(ej,String(H.shipper||''));   /* v3.11ad */
     return {type:'exceljs', wb:ej};
   }
   /* 采购页无模板：xlsContract 并入 SheetJS */
@@ -4469,7 +4469,7 @@ function downloadDocXlsx(docI,idx){
           try{
             const ej=new ExcelJS.Workbook(); await ej.xlsx.load(sjBuf);
             ej.worksheets.forEach(function(w){ applyA4PageSetup(w,o.type); });
-            sealWorkbookAll(ej);
+            sealWorkbookAll(ej,String((buildData(doc).header||{}).shipper||''));   /* v3.11ad */
             const b=await ej.xlsx.writeBuffer();
             _dl(new Blob([b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),_fx+'.xlsx');
           }catch(e2){ console.warn('A4 注入失败回退 SheetJS',e2); xlsDownload(_fx,wb); }
@@ -4481,14 +4481,78 @@ function downloadDocXlsx(docI,idx){
 /* Word 导出：HTML → .doc(application/msword)，Word/WPS 直接打开；销售合同/国内采购合同用 */
 /* ===== 电子印章(v3.1)：销售合同/Invoice/装箱单 落款盖章，图源 assets/seal_*.png，转dataURI供Word导出 ===== */
 const SEAL={uris:{},on:localStorage.getItem('v3.sealOn')!=='0',wm:localStorage.getItem('v3.sealWm')!=='0'};
+/* v3.11ad 印章按主体绑定: 只有境内发货人(shipper)档案显式维护 seal 才盖章;
+   井太兰(默认发货人)用内置资产章兜底(不占档案/配置体积); 其他主体如深圳祥拓未维护→不盖章, 绝不误盖井太兰章。
+   seal 值: 'seal_clean.png'/'seal_decl.png'(内置) 或 上传后的 dataURI。 */
+const SEAL_ASSETS={'seal_clean.png':1,'seal_decl.png':1};
+const DEFAULT_SEAL_SHIPPER='井太兰(东莞)贸易有限公司';
 function sealInit(){['clean','decl'].forEach(function(k){fetch('assets/seal_'+k+'.png?v='+(k==='decl'?'2':'1')).then(function(r){return r.ok?r.blob():Promise.reject();}).then(function(bl){var fr=new FileReader();fr.onload=function(){SEAL.uris[k]=fr.result;};fr.readAsDataURL(bl);}).catch(function(){});});}
+/* v3.11ad 印章单元格: 显示当前印章状态 + 上传/清除按钮 */
+function sealCellHtml(name){
+  const p=partyProfile(name)||{}, sv=String(p.seal||'').trim();
+  const builtin=!!SEAL_ASSETS[sv], isDefault=(!sv&&name===DEFAULT_SEAL_SHIPPER);
+  const state=isDefault?'<span style="color:#1a7f4e">内置章</span>':builtin?'<span style="color:#1a7f4e">内置章</span>':sv?'<span style="color:#1a7f4e">已上传</span>':'<span style="color:#c0392b">未维护(不盖章)</span>';
+  const input='<input type="file" id="sealFile_'+encodeURIComponent(name)+'" accept="image/png,image/jpeg" style="display:none" onchange="upSealImage(event,'+JSON.stringify(String(name))+')">';
+  const btn='<button class="small" onclick="document.getElementById(\'sealFile_'+encodeURIComponent(name)+'\').click()">上传</button>';
+  const clr=sv?' <button class="small ghost" onclick="clearSeal('+JSON.stringify(String(name))+')">清除</button>':'';
+  return '<div style="font-size:11px">'+state+'<br>'+btn+clr+input+'</div>';
+}
+/* 上传印章: 压缩到边长≤160px 的 PNG dataURI(控制 localStorage/config 体积), 存档案 seal 字段 */
+function upSealImage(ev,name){
+  const f=ev.target.files&&ev.target.files[0];if(!f)return;
+  if(!/^image\/(png|jpeg)$/.test(f.type)){alert('请上传 PNG 或 JPG 图片');ev.target.value='';return;}
+  const rd=new FileReader();
+  rd.onload=()=>{
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const M=160, sc=Math.min(1,M/Math.max(img.width||M,img.height||M));
+        const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(img.width*sc));cv.height=Math.max(1,Math.round(img.height*sc));
+        cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+        const uri=cv.toDataURL('image/png');
+        setPartyProfile(name,'seal',uri);
+        renderSetBody();
+        alert('印章已保存（'+cv.width+'×'+cv.height+'，'+Math.round(uri.length/1024)+'KB）。请发布共享配置让全员同步。');
+      }catch(e){alert('印章处理失败：'+e.message);}
+    };
+    img.onerror=()=>alert('印章图片读取失败');
+    img.src=rd.result;
+  };
+  rd.readAsDataURL(f);
+  ev.target.value='';
+}
+function clearSeal(name){
+  if(!confirm('清除「'+name+'」的印章？清除后其单据将不盖章。'))return;
+  const p=partyProfile(name)||{};delete p.seal;
+  save();renderSetBody();
+}
 function sealSet(k,v){if(k==='on'){SEAL.on=v;localStorage.setItem('v3.sealOn',v?'1':'0');}else{SEAL.wm=v;localStorage.setItem('v3.sealWm',v?'1':'0');}}
-function sealBlockHtml(){if(!SEAL.on)return '';var u=SEAL.uris[SEAL.wm?'decl':'clean'];if(!u)return '';
-  return '<div style="text-align:right;margin:10px 30px 0 0"><img src="'+u+'" style="width:25mm;height:25mm;opacity:.94"></div>';}
-/* Excel盖章：扫描定位——甲方（盖章）行盖A列(采购,井太兰=甲方)；否则表尾右侧。全try包裹绝不影响导出 */
-function sealWorkbookAll(wb){
+/* 按主体取印章: 档案 seal → 内置资产名取 SEAL.uris / dataURI 直接用; 未维护返回 null(不盖章) */
+function sealUriOf(shipper){
+  const nm=String(shipper||'').trim();
+  if(!nm)return null;
+  const p=partyProfile(nm)||{};
+  let sv=String(p.seal||'').trim();
+  /* 默认发货人未显式维护时, 用内置资产章兜底(保持既有输出) */
+  if(!sv&&nm===DEFAULT_SEAL_SHIPPER)sv=SEAL.wm?'seal_decl.png':'seal_clean.png';
+  if(!sv)return null;
+  if(SEAL_ASSETS[sv]){
+    /* 内置资产名 → SEAL.uris 的键是 clean/decl(无扩展名); 用显式映射避免正则替换 */
+    var _k=(sv==='seal_decl.png')?'decl':'clean';
+    return SEAL.uris[_k]||null;
+  }
+  if(sv.indexOf('data:image/')===0)return sv;
+  return null;
+}
+function sealBlockHtml(shipper){
+  if(!SEAL.on)return '';
+  var u=sealUriOf(shipper);if(!u)return '';
+  return '<div style="text-align:right;margin:10px 30px 0 0"><img src="'+u+'" style="width:25mm;height:25mm;opacity:.94"></div>';
+}
+/* Excel盖章：按主体取章; 未维护印章的主体不盖(不误盖别的主体章)。全try包裹绝不影响导出 */
+function sealWorkbookAll(wb,shipper){
   if(!SEAL.on)return;
-  var uri=SEAL.uris[SEAL.wm?'decl':'clean'];
+  var uri=sealUriOf(shipper);
   if(!uri||typeof ExcelJS==='undefined')return;
   var imgId=null;
   try{ imgId=wb.addImage({base64:uri,extension:'png'}); }catch(e){ console.warn('seal img fail',e); return; }
@@ -5267,11 +5331,11 @@ function renderSetBody(){
       </div>
       <div class="cd">
         <div class="hd"><div class="bar" style="background:#378ADD"></div><p class="ttl">境内发货人</p><span class="cnt">${shippers.length} 个</span></div>
-        <table><tr><th style="width:14%">名称</th><th style="width:13%">统一社会信用代码</th><th style="width:12%">海关注册编码</th><th style="width:17%">地址(销售合同乙方/采购合同甲方)</th><th style="width:8%">联系人</th><th style="width:8%">联系人(简体)</th><th style="width:7%">手机</th><th style="width:8%">电话</th><th style="width:12%">邮箱</th><th style="width:8%">操作</th></tr><tbody>
+        <table><tr><th style="width:14%">名称</th><th style="width:13%">统一社会信用代码</th><th style="width:12%">海关注册编码</th><th style="width:17%">地址(销售合同乙方/采购合同甲方)</th><th style="width:8%">联系人</th><th style="width:8%">联系人(简体)</th><th style="width:7%">手机</th><th style="width:8%">电话</th><th style="width:12%">邮箱</th><th style="width:10%">印章</th><th style="width:8%">操作</th></tr><tbody>
           ${shippers.map((s,i)=>{const di=DB.parties.shippers.indexOf(s);const c=(DB.parties.codes&&DB.parties.codes[s])||{};const p=partyProfile(s);const ed=partyEdit&&partyEdit.t==='shipper'&&partyEdit.di===di;
-if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_usci" value="${esc(c.usci||'')}" placeholder="18位"></td><td><input id="pe_reg" value="${esc(c.reg||'')}" placeholder="10位"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><button class="btn add" onclick="partyEditSave('shipper',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
+if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_usci" value="${esc(c.usci||'')}" placeholder="18位"></td><td><input id="pe_reg" value="${esc(c.reg||'')}" placeholder="10位"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><span class="muted" style="font-size:11px">保存后用此列上传印章</span></td><td><button class="btn add" onclick="partyEditSave('shipper',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
 
-return `<tr><td>${esc(s)}</td><td>${esc(c.usci||'')}</td><td>${esc(c.reg||'')}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td><button class="btn" onclick="partyEditOn('shipper',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该发货人?'))delParty('shipper',${di})">删除</button></td></tr>`;}).join('')}
+return `<tr><td>${esc(s)}</td><td>${esc(c.usci||'')}</td><td>${esc(c.reg||'')}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td>${sealCellHtml(s)}</td><td><button class="btn" onclick="partyEditOn('shipper',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该发货人?'))delParty('shipper',${di})">删除</button></td></tr>`;}).join('')}
         </tbody></table>
         <div class="add"><input id="newParty_shipper" placeholder="+ 新增境内发货人"><button class="btn add" onclick="addParty('shipper')">添加</button></div>
       </div>
