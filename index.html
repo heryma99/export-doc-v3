@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261216：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261216：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑(含SKU可改+重名校验)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -4926,23 +4926,24 @@ function renderSkuTable(){
   const wrap=document.getElementById('skuTableWrap');
   if(!wrap)return;
   let t='<table><thead><tr><th>款式编码</th><th>SKU</th><th>商品名称</th><th>商品简称</th><th>中文品名</th><th>英文品名</th><th>销售单价USD</th><th>不含税价CNY</th><th>含税价CNY</th><th>净重kg</th><th>海关编码</th><th>计量单位</th><th>品牌</th><th>材质</th><th>鞋底材质</th><th>用途</th><th>图片</th><th>分类</th><th>供应商(维护)</th><th>品牌类型(维护)</th></tr></thead><tbody>';
-  slice.forEach(s=>{const m=skuMerged(s.sku);
-    const img=m.img?`<a href="${m.img}" target="_blank" style="color:#7fd1ff">${esc(m.img.split('/').pop())}</a>`:'<span class="muted">—</span>';
-    /* v3.11ag 新增行(DB.sku本地行)的18源字段可编辑; 商品库15,398行保持只读(源字段来自商品信息表) */
-    const _li=(DB.sku||[]).findIndex(x=>x&&x.sku===s.sku);
+  slice.forEach(s=>{/* v3.11ah 按对象引用定位DB.sku索引: SKU留空时按值匹配会错配到别的空行 */
+    const _li=(DB.sku||[]).indexOf(s);
     const _ed=_li>=0;
+    /* 本地行直接用 DB.sku 里的原值(避免 sku 为空时 skuMerged 按空值误配到别的行); 商品行走 skuMerged(含override) */
+    const m=_ed?Object.assign({},DB.sku[_li],(DB.skuOverride&&DB.skuOverride[s.sku])||{}):skuMerged(s.sku);
+    const img=m.img?`<a href="${m.img}" target="_blank" style="color:#7fd1ff">${esc(m.img.split('/').pop())}</a>`:'<span class="muted">—</span>';
     /* 可编辑字段: input; 只读字段: 原纯文本 */
     const fld=(k,txt,w)=>{
       if(!_ed)return txt;
       return `<input style="width:${w||80}px;font-size:11px" value="${esc(m[k]==null?'':m[k])}" onchange="setSkuField(${_li},'${k}',this.value)" title="${k}">`;
     };
     t+=`<tr>
-    <td class="muted">${fld('style',esc(m.style),80)}</td><td><b>${esc(m.sku)}</b></td><td class="muted">${fld('nameFull',esc(m.nameFull),140)}</td><td class="muted">${fld('nameShort',esc(m.nameShort),100)}</td>
+    <td class="muted">${fld('style',esc(m.style),80)}</td><td>${_ed?`<input style="width:110px;font-size:11px;font-weight:700" value="${esc(m.sku)}" onchange="setSkuKey(${_li},this.value)" title="SKU(行标识,可改;不可与已有SKU重名)">`:`<b>${esc(m.sku)}</b>`}</td><td class="muted">${fld('nameFull',esc(m.nameFull),140)}</td><td class="muted">${fld('nameShort',esc(m.nameShort),100)}</td>
     <td>${fld('cn',esc(m.cn),100)}</td><td class="muted">${fld('en',esc(m.en),130)}</td><td class="muted">${fld('usd',esc(m.usd),70)}</td><td>${fld('noTax',esc(m.noTax),70)}</td><td class="muted">${fld('tax',esc(m.tax),70)}</td>
     <td class="muted">${fld('gw',esc(m.gw),60)}</td><td>${fld('hs',esc(m.hs),100)}</td><td class="muted">${fld('unit',esc(m.unit),50)}</td><td class="muted">${fld('brand',esc(m.brand),80)}</td><td>${fld('mat',esc(m.mat),100)}</td>
     <td class="muted">${fld('soleMat',esc(m.soleMat),80)}</td><td class="muted">${fld('use',esc(m.use),80)}</td><td>${img}</td><td class="muted">${fld('cat',esc(m.cat),70)}</td>
-    <td><input style="width:80px" value="${esc(m.supplier||m.factory)}" onchange="setSkuOv('${esc(m.sku)}','supplier',this.value)"></td>
-    <td><input style="width:90px" value="${esc(m.brandType)}" onchange="setSkuOv('${esc(m.sku)}','brandType',this.value)"></td></tr>`;});
+    <td>${_ed?`<input style="width:80px" value="${esc(m.supplier||m.factory)}" onchange="setSkuField(${_li},'supplier',this.value)" title="供应商">`:`<input style="width:80px" value="${esc(m.supplier||m.factory)}" onchange="setSkuOv('${esc(m.sku)}','supplier',this.value)">`}</td>
+    <td>${_ed?`<input style="width:90px" value="${esc(m.brandType)}" onchange="setSkuField(${_li},'brandType',this.value)" title="品牌类型">`:`<input style="width:90px" value="${esc(m.brandType)}" onchange="setSkuOv('${esc(m.sku)}','brandType',this.value)">`}</td></tr>`;});
   t+='</tbody></table>';
   wrap.innerHTML=t;
 }
@@ -5573,12 +5574,27 @@ function setSkuField(i,k,v){
   DB.sku[i][k]=(k==='noTax'||k==='tax'||k==='usd'||k==='gw')?(+v||0):String(v);
   save();savedTip();
 }
+/* v3.11ah 新增行SKU可改: 重名校验 + skuOverride覆盖层按新键迁移(供应商/品牌类型不丢) */
+function setSkuKey(i,v){
+  const row=DB.sku[i];if(!row)return;
+  const nk=String(v||'').trim(),ok=row.sku||'';
+  if(nk===ok){renderSetBody();return;}
+  if(!nk){alert('SKU 不能为空');renderSetBody();return;}
+  const dup=(DB.sku||[]).some((x,j)=>j!==i&&String(x.sku||'').trim()===nk);
+  if(dup){alert('SKU「'+nk+'」已存在，不能重复');renderSetBody();return;}
+  const dupBulk=(window.__SKU_BULK__||[]).some(x=>String(x.sku||'').trim()===nk);
+  if(dupBulk){alert('SKU「'+nk+'」与商品库已有行重名，不能重复');renderSetBody();return;}
+  row.sku=nk;
+  if(DB.skuOverride&&DB.skuOverride[ok]){DB.skuOverride[nk]=Object.assign({},DB.skuOverride[nk],DB.skuOverride[ok]);delete DB.skuOverride[ok];}
+  save();renderSetBody();
+}
 function addSkuRow(){
-  const _new={sku:'NEW-'+Date.now().toString().slice(-5),style:'',prodCode:'',nameFull:'',nameShort:'',cn:'',en:'',usd:'',noTax:0,tax:0,gw:'',hs:'',unit:'',brand:'',mat:'',soleMat:'',use:'',img:'',cat:'',factory:'',brandType:'境内自主品牌'};
+  /* v3.11ah 新增行SKU留空(用户自行填真实SKU); 样式/款号等字段先从同款首条预填, 便于识别 */
+  const _new={sku:'',style:'',prodCode:'',nameFull:'',nameShort:'',cn:'',en:'',usd:'',noTax:0,tax:0,gw:'',hs:'',unit:'',brand:'',mat:'',soleMat:'',use:'',img:'',cat:'',factory:'',brandType:'境内自主品牌'};
   DB.sku.push(_new);save();
   /* v3.11af 新增后清空搜索/筛选并跳到新行所在页, 让用户立刻看到新增行(否则在最后一页像没反应) */
   skuQ='';skuSup='';
-  const _all=skuList(),_idx=_all.findIndex(x=>x.sku===_new.sku);
+  const _all=skuList(),_idx=_all.findIndex(x=>x===_new);
   if(_idx>=0)skuPage=Math.ceil((_idx+1)/(skuSize||100));
   renderSetBody();
 }
