@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261216：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑(含SKU可改+重名校验)</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261216：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -1005,7 +1005,9 @@ function getSku(s){
   if(!key) return undefined;
   const eq=(a,b)=>String(a==null?'':a).trim().toUpperCase()===String(b==null?'':b).trim().toUpperCase();
   const bulk=window.__SKU_BULK__||[];
-  const pool=bulk.length?bulk:(DB.sku||[]);
+  /* v3.11ai 查询池合并: 商品库 + 本地新增行(仅库里没有的; 库里已有的以商品库为准, 不维护重复行)。
+     原写法 bulk.length?bulk:DB.sku → 商品库加载时本地新增行完全查不到, 导致建单后 HS/品名/材质/单价/供应商全空。 */
+  const pool=skuLookupPool();
   /* ① 商品编码(sku)精确 → ② 款式编码(style)回退：箱包不分码时款号即商品编码；鞋类多尺码取同款首条 */
   let base=pool.find(x=>x&&eq(x.sku,key));
   let byStyle=false;
@@ -4875,7 +4877,18 @@ function plCrateModel(lines){
 /* 日期 → 中文格式：2026-04-08 → 2026年4月8日(销售合同模板风格)；无法解析原样返回 */
 function fmtDateCN(s){if(!s)return '';const m=String(s).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(!m)return String(s);return (+m[1])+'年'+(+m[2])+'月'+(+m[3])+'日';}
 function skuList(){const b=window.__SKU_BULK__||[];if(b.length){const have=new Set(b.map(x=>x.sku));return b.concat((DB.sku||[]).filter(x=>!have.has(x.sku)));}return DB.sku||[];}
-function skuMerged(sku){const b=skuList().find(x=>x&&x.sku===sku);const ov=DB.skuOverride&&DB.skuOverride[sku];return Object.assign({},b,ov);}
+/* v3.11ai 主数据查询池(商品库权威 + 本地新增行补缺):
+   - 商品库已有的 SKU 一律以商品库为准(用户原则: 库里有了就不该再维护重复行)
+   - 本地新增行(仅库中没有的)并入查询池, 使其 HS/品名/材质/单价/单位/供应商 在建单与出单链路正常识别
+   - 排除内置演示行(BAG-001/BAG-002), 免得被当作真实新增行共享出去 */
+const _SKU_DEMO={'BAG-001':1,'BAG-002':1};
+function skuLookupPool(){
+  const bulk=window.__SKU_BULK__||[];
+  const have=new Set(bulk.map(x=>String(x.sku||'')));
+  const extra=(DB.sku||[]).filter(x=>x&&x.sku&&!have.has(String(x.sku))&&!_SKU_DEMO[String(x.sku)]);
+  return bulk.length?bulk.concat(extra):(DB.sku||[]);
+}
+function skuMerged(sku){const b=skuLookupPool().find(x=>x&&String(x.sku||'')===String(sku||''));const ov=DB.skuOverride&&DB.skuOverride[sku];return Object.assign({},b,ov);}
 /* 商品库表格单独渲染：搜索/翻页只刷新表格，不重建输入框(避免失焦跳出的BUG) */
 /* v3.11o 导出: 商品库SKU(当前页=筛选+分页切片; 全部=无条件全库) + AP价表(合并视图) */
 function exportSkuPage(all){
@@ -5110,7 +5123,9 @@ function buildSharedConfig(){
     buyerParties:DB.buyerParties||[],supplierMap:DB.supplierMap||{},tier1Suppliers:DB.tier1Suppliers||{},tier1Profiles:DB.tier1Profiles||{},extraSup2:DB.extraSup2||[],
     hiddenParties:DB.hiddenParties||[],hiddenSup2:DB.hiddenSup2||[],prefOverride:DB.prefOverride||{},prefHidden:DB.prefHidden||[],
     brandTypeMap:DB.brandTypeMap||{},price:DB.price||{},apPrices:DB.apPrices||{},hsLibOverride:DB.hsLibOverride||{},rebateOverride:DB.rebateOverride||{},
-    templates:DB.templates||{},skuOverride:DB.skuOverride||{},bankInfo:DB.bankInfo||{},bankAccounts:DB.bankAccounts||[],complianceBL:DB.complianceBL||[],complianceBLDeleted:DB.complianceBLDeleted||[]};
+    templates:DB.templates||{},skuOverride:DB.skuOverride||{},bankInfo:DB.bankInfo||{},bankAccounts:DB.bankAccounts||[],complianceBL:DB.complianceBL||[],complianceBLDeleted:DB.complianceBLDeleted||[],
+    /* v3.11ai 本地新增SKU行随共享配置发布(有PAT者=有权限者发布即全员可用); 排除内置演示行 */
+    skuExtra:skuLookupPool().filter(x=>x&&x.sku&&!_SKU_DEMO[String(x.sku)]&&!(window.__SKU_BULK__||[]).some(b=>b.sku===x.sku))};
 }
 /* 导出共享配置(软件级全员共享那份)：维护人导出后交 WorkBuddy 推 GitHub config.json，其他人打开自动拉取 */
 function expSharedConfig(){
@@ -5739,6 +5754,15 @@ function mergeSharedCfg(cfg){
   /* 模板(软件级共享) + 商品库覆盖层 */
   if(cfg.templates){const _m=Object.assign({},DB.templates);for(const _k in cfg.templates){if(cfg.templates[_k]!=null)_m[_k]=cfg.templates[_k];}DB.templates=_m;}
   if(cfg.skuOverride)DB.skuOverride=Object.assign({},cfg.skuOverride,DB.skuOverride);
+  /* v3.11ai 云端发布的本地新增SKU行: 并入本地 DB.sku(按SKU去重, 本地已有的保留本地值) */
+  if(Array.isArray(cfg.skuExtra)&&cfg.skuExtra.length){
+    const _have=new Set((DB.sku||[]).map(x=>String(x.sku||'')));
+    for(const _x of cfg.skuExtra){
+      const _k=String(_x&&_x.sku||'').trim();
+      if(!_k||_have.has(_k))continue;
+      DB.sku.push(Object.assign({},_x));_have.add(_k);
+    }
+  }
   if(DB._bankDirty){ /* v3.10.14g 本地银行账户有未发布改动: 跳过云端覆盖(bankInfo/bankAccounts), 发布后恢复同步 */ }
   else{
     if(cfg.bankInfo)DB.bankInfo=Object.assign({},DB.bankInfo||{},cfg.bankInfo);
