@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261214：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261216：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -295,7 +295,7 @@
 </div></div>
 
 <!-- 大批量商品库源数据（由 build_sku_data.py 生成；不存在则回退种子数据，不报错） -->
-<script src="sku_bulk.js?v=20261116b"></script> <!-- v3.6.1 商品库数据版本号: 改商品库/价格时同步更新,强制浏览器取新 -->
+<script src="sku_bulk.js?v=20261216a"></script> <!-- v3.6.1 商品库数据版本号: 改商品库/价格时同步更新,强制浏览器取新 -->
 <!-- 纸箱规格表（BOX_SPECS：SKU→纸箱重量weight/长宽高；净重兜底数据源。不存在则仅走源文件+固定值） -->
 <script src="box_specs.js?v=20260809_1210"></script>
 <!-- 通用 zip 打包库（WPS/Windows/Python 全兼容，替换旧手写 buildZip 以修复 WPS 报"压缩文件已损坏"；本地优先，CDN 兜底） -->
@@ -2746,9 +2746,11 @@ function buildData(doc){
      purTax=不含税采购价×(1+乙方征收率/税率)（含税采购报价，与采购合同 taxPrice 同式；走 vatPriceOf 按供应商身份现算，一般纳税人13%/小规模1%|3%，不再写死×1.13）；sales=decl（售价公式价 noTax/(1-毛利)，即申报价）。
      nameF/matF/unitF=繁体显示字段（井太兰销售报价单样本为繁体列，走 FAN_MAP）。 */
   const qrows=(d.rawLines&&d.rawLines.length?d.rawLines:[]).map(l=>{const _sup=consolidatedSupplier(l.supplier||'');
-    return {name:l.name||'',model:l.sku||l.style||'',mat:l.mat||'',unit:(function(){if(l.unit)return l.unit;const _fk=String(l.sku||l.style||'').split(/[,，;；]/)[0].trim();if(_fk){const si=getSku(_fk);if(si&&si.unit)return si.unit;}return '个';})(),qty:+l.qty||0,
+    /* v3.11ae 单位口径与 _derive 统一: 商品库优先(避免导入层固化的旧单位盖掉商品库新法定单位), unitF 基于解析后的 unit */
+    const _u=(function(){const _fk=String(l.sku||l.style||'').split(/[,，;；]/)[0].trim();if(_fk){const si=getSku(_fk);if(si&&si.unit)return si.unit;}return l.unit||'个';})();
+    return {name:l.name||'',model:l.sku||l.style||'',mat:l.mat||'',unit:_u,qty:+l.qty||0,
       purTax:vatPriceOf(_sup,l.cost).toFixed(4),sales:(+l.decl||0),sup:_sup,
-      nameF:fan(l.name||''),matF:fan(l.mat||''),unitF:fan(l.unit||'个')};});
+      nameF:fan(l.name||''),matF:fan(l.mat||''),unitF:fan(_u)};});
   /* v3.11v 询价/报价层：分组基准 = 原始行(rawLines) —— 明细恒 M0 逐款、合计 = 明细之和；
      与「归并模式」「按供应商分行开关」彻底解耦：任何归并设置下都不会少供应商、合计不会与明细打架。 */
   const _supAll=(qrows.length?[...new Set(qrows.map(q=>q.sup))]:[...new Set(lines.map(l=>consolidatedSupplier(l.supplier||'')))]);
