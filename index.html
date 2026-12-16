@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261216：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261216：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -4928,11 +4928,19 @@ function renderSkuTable(){
   let t='<table><thead><tr><th>款式编码</th><th>SKU</th><th>商品名称</th><th>商品简称</th><th>中文品名</th><th>英文品名</th><th>销售单价USD</th><th>不含税价CNY</th><th>含税价CNY</th><th>净重kg</th><th>海关编码</th><th>计量单位</th><th>品牌</th><th>材质</th><th>鞋底材质</th><th>用途</th><th>图片</th><th>分类</th><th>供应商(维护)</th><th>品牌类型(维护)</th></tr></thead><tbody>';
   slice.forEach(s=>{const m=skuMerged(s.sku);
     const img=m.img?`<a href="${m.img}" target="_blank" style="color:#7fd1ff">${esc(m.img.split('/').pop())}</a>`:'<span class="muted">—</span>';
+    /* v3.11ag 新增行(DB.sku本地行)的18源字段可编辑; 商品库15,398行保持只读(源字段来自商品信息表) */
+    const _li=(DB.sku||[]).findIndex(x=>x&&x.sku===s.sku);
+    const _ed=_li>=0;
+    /* 可编辑字段: input; 只读字段: 原纯文本 */
+    const fld=(k,txt,w)=>{
+      if(!_ed)return txt;
+      return `<input style="width:${w||80}px;font-size:11px" value="${esc(m[k]==null?'':m[k])}" onchange="setSkuField(${_li},'${k}',this.value)" title="${k}">`;
+    };
     t+=`<tr>
-    <td class="muted">${esc(m.style)}</td><td><b>${esc(m.sku)}</b></td><td class="muted">${esc(m.nameFull)}</td><td class="muted">${esc(m.nameShort)}</td>
-    <td>${esc(m.cn)}</td><td class="muted">${esc(m.en)}</td><td class="muted">${esc(m.usd)}</td><td>${esc(m.noTax)}</td><td class="muted">${esc(m.tax)}</td>
-    <td class="muted">${esc(m.gw)}</td><td>${esc(m.hs)}</td><td class="muted">${esc(m.unit)}</td><td class="muted">${esc(m.brand)}</td><td>${esc(m.mat)}</td>
-    <td class="muted">${esc(m.soleMat)}</td><td class="muted">${esc(m.use)}</td><td>${img}</td><td class="muted">${esc(m.cat)}</td>
+    <td class="muted">${fld('style',esc(m.style),80)}</td><td><b>${esc(m.sku)}</b></td><td class="muted">${fld('nameFull',esc(m.nameFull),140)}</td><td class="muted">${fld('nameShort',esc(m.nameShort),100)}</td>
+    <td>${fld('cn',esc(m.cn),100)}</td><td class="muted">${fld('en',esc(m.en),130)}</td><td class="muted">${fld('usd',esc(m.usd),70)}</td><td>${fld('noTax',esc(m.noTax),70)}</td><td class="muted">${fld('tax',esc(m.tax),70)}</td>
+    <td class="muted">${fld('gw',esc(m.gw),60)}</td><td>${fld('hs',esc(m.hs),100)}</td><td class="muted">${fld('unit',esc(m.unit),50)}</td><td class="muted">${fld('brand',esc(m.brand),80)}</td><td>${fld('mat',esc(m.mat),100)}</td>
+    <td class="muted">${fld('soleMat',esc(m.soleMat),80)}</td><td class="muted">${fld('use',esc(m.use),80)}</td><td>${img}</td><td class="muted">${fld('cat',esc(m.cat),70)}</td>
     <td><input style="width:80px" value="${esc(m.supplier||m.factory)}" onchange="setSkuOv('${esc(m.sku)}','supplier',this.value)"></td>
     <td><input style="width:90px" value="${esc(m.brandType)}" onchange="setSkuOv('${esc(m.sku)}','brandType',this.value)"></td></tr>`;});
   t+='</tbody></table>';
@@ -5559,6 +5567,12 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
   if(curTab==='sku')renderSkuTable();
 }
 function setSku(i,k,v){if(k==='noTax'||k==='tax')v=+v;DB.sku[i][k]=v;save();}
+/* v3.11ag 新增行源字段编辑: 数字字段转数值, 其他字符串; 即时保存不重建DOM(避免失焦跳光标) */
+function setSkuField(i,k,v){
+  if(!DB.sku[i])return;
+  DB.sku[i][k]=(k==='noTax'||k==='tax'||k==='usd'||k==='gw')?(+v||0):String(v);
+  save();savedTip();
+}
 function addSkuRow(){
   const _new={sku:'NEW-'+Date.now().toString().slice(-5),style:'',prodCode:'',nameFull:'',nameShort:'',cn:'',en:'',usd:'',noTax:0,tax:0,gw:'',hs:'',unit:'',brand:'',mat:'',soleMat:'',use:'',img:'',cat:'',factory:'',brandType:'境内自主品牌'};
   DB.sku.push(_new);save();
