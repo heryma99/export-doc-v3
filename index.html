@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261216：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261218：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式与最終目的國(表外信息行,繁体)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -1175,6 +1175,23 @@ function cnCountry(v){
   const s=String(v==null?'':v).trim(); if(!s) return '';
   if(/[一-龥]/.test(s)){ return s.replace(/^[A-Z]{2,3}\s*/,'').replace(/\s*[A-Z]{2,3}$/,'').trim(); }
   const hit=(CODE.country||[]).find(([c,t])=>c===s); return hit?hit[1]:s;
+}
+/* v3.11ah 运输方式转繁体：草单表头 transMode 形如「2 水路运输」
+   去数字编号 → 语义替换(与销售合同口径一致) → hardT 全量兜底(保证繁体红线, 覆盖铁路/公路/邮件/其他) */
+function transModeT(v){
+  const s=String(v==null?'':v).replace(/^\d+\s*/,'').trim();
+  if(!s)return '';
+  return hardT(s.replace(/航空运输|空运/g,'空運').replace(/水路运输|海运/g,'水路運輸').replace(/陆运/g,'陸運'));
+}
+/* v3.11ah 客户向单据(询价单/报价单)表外信息行：運輸方式 + 最終目的國，空项整体省略 */
+function qInfoLineOf(d){
+  const _h=(d&&d.header)||{};
+  const _p=[];
+  const _t=transModeT(_h.transMode||'');
+  const _c=hardT(cnCountry(_h.destCountry||''));
+  if(_t)_p.push('運輸方式：'+_t);
+  if(_c)_p.push('最終目的國：'+_c);
+  return _p.join('　　');
 }
 
 /* ============== 文件解析 v2：同义词字典 + 表头探测 + 引号安全 + 同箱去重 ============== */
@@ -2826,6 +2843,8 @@ function buildData(doc){
     deliveryDateCN:fmtDateCN(d.header.deliveryDate),
     pdeliveryDateCN:fmtDateCN(d.header.pdeliveryDate),
     destCn:cnCountry((d.header&&d.header.destCountry)||''),destCnT:hardT(cnCountry((d.header&&d.header.destCountry)||'')),   /* v3.10.13j 销售合同繁体 */
+    transModeT:transModeT((d.header&&d.header.transMode)||''),   /* v3.11ah 运输方式(繁体) */
+    qInfoLine:qInfoLineOf(d),   /* v3.11ah 询价单(整票)/销售报价单 表外信息行: 運輸方式+最終目的國 */
     arrivalCn:cnCountry((d.header&&d.header.arrivalCountry)||(d.header&&d.header.destCountry)||'')};
 }
 /* 模板引擎（递归计数，正确处理嵌套 each + 注入 _i 序号） */
@@ -3161,6 +3180,7 @@ function builtin(name,data){
   if(name==='询价单(整票)')return `<div style="font-size:12px;max-width:660px;margin:0 auto;font-family:'Microsoft YaHei',sans-serif">
     <div style="border:1px solid #999;padding:12px 16px;margin:10px 0">
     <p style="margin:2px 0">客　　戶：{{header.consignee}}</p>
+    <p style="margin:2px 0">{{qInfoLine}}</p>   <!-- v3.11ah 運輸方式/最終目的國(空则整行省略内容) -->
     <h2 style="text-align:center;margin:4px 0;font-size:16px;letter-spacing:6px">詢　價　單</h2>
     <table border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
     <tr><th>序號</th><th>產品名稱</th><th>型號</th><th>材質標準</th><th>單位</th><th>數量</th><th>單價</th></tr>
@@ -3171,6 +3191,7 @@ function builtin(name,data){
   if(name==='销售报价单')return `<div style="font-size:12px;max-width:660px;margin:0 auto;font-family:'Microsoft YaHei',sans-serif">
     <div style="border:1px solid #999;padding:12px 16px;margin:10px 0">
     <h2 style="text-align:center;margin:4px 0;font-size:16px">{{shipperFan}}銷售報價單</h2>
+    <p style="margin:2px 0">{{qInfoLine}}</p>   <!-- v3.11ah 運輸方式/最終目的國(空则整行省略内容) -->
     <table border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
     <tr><th>序號</th><th>產品名稱</th><th>型號</th><th>材質標準</th><th>單位</th><th>數量</th><th>單價</th></tr>
     {{#each qrows}}<tr><td style="text-align:center">{{_i}}</td><td>{{nameF}}</td><td>{{model}}</td><td>{{matF}}</td><td style="text-align:center">{{unitF}}</td><td style="text-align:right">{{qty}}</td><td style="text-align:right">{{sales}}</td></tr>{{/each}}
@@ -4211,6 +4232,7 @@ function xlsInquiryAll(d){
   const row=t=>{putCell(R,r,0,t);addMerge(MG,r,0,C-1);r++;};
   R[r]=R[r]||[];R[r][0]={t:'s',v:'詢　價　單',s:{font:{name:'宋体',sz:16,bold:true},alignment:{horizontal:'center',vertical:'center',wrapText:true}}};addMerge(MG,r,0,C-1);r++;
   row('客　　戶：'+((d.header||{}).consignee||''));   /* 面向客户：抬头带客户名(consignee=客户方) */
+  const _qi=String(d.qInfoLine||'').trim(); if(_qi)row(_qi);   /* v3.11ah 運輸方式/最終目的國 */
   ['序號','產品名稱','型號','材質標準','單位','數量','單價'].forEach((h,i)=>putCell(R,r,i,h)); r++;
   (d.qAllItems||[]).forEach((q,i)=>{ [i+1,q.nameF,q.model,q.matF,q.unitF,q.qty,''].forEach((v,j)=>putCell(R,r,j,v)); r++;});
   putCell(R,r,0,'合計'); addMerge(MG,r,0,4); putCell(R,r,5,d.qAllQtyTotal!=null?d.qAllQtyTotal:''); putCell(R,r,6,''); r++;
@@ -4223,6 +4245,7 @@ function xlsQuoteSales(d){
   const R=[]; const MG=[]; let r=0; const C=7;
   const row=t=>{putCell(R,r,0,t);addMerge(MG,r,0,C-1);r++;};
   R[r]=R[r]||[];R[r][0]={t:'s',v:(d.shipperFan||'')+'銷售報價單',s:{font:{name:'宋体',sz:16,bold:true},alignment:{horizontal:'center',vertical:'center',wrapText:true}}};addMerge(MG,r,0,C-1);r++;
+  const _qi=String(d.qInfoLine||'').trim(); if(_qi)row(_qi);   /* v3.11ah 運輸方式/最終目的國 */
   ['序號','產品名稱','型號','材質標準','單位','數量','單價'].forEach((h,i)=>putCell(R,r,i,h)); r++;
   (d.qrows||[]).forEach((q,i)=>{ [i+1,q.nameF,q.model,q.matF,q.unitF,q.qty,q.sales].forEach((v,j)=>putCell(R,r,j,v)); r++; });
   row('報價單位：人民幣元　　報價方：'+(d.shipperFan||''));
