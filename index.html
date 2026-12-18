@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261218：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式与最終目的國(表外信息行,繁体)</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261218：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式与最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -1183,6 +1183,13 @@ function transModeT(v){
   if(!s)return '';
   return hardT(s.replace(/航空运输|空运/g,'空運').replace(/水路运输|海运/g,'水路運輸').replace(/陆运/g,'陸運'));
 }
+/* v3.11ai 繁体线单据清单（铁律5定稿）：渲染后整单强制繁体
+   客户发票/销售合同/销售报价单/询价单/询价单(整票) */
+const TANG_LINE_DOCS=['销售合同','销售报价单','询价单','询价单(整票)','客户发票'];
+/* v3.11ai 简体线单据清单（铁律5定稿）：渲染后整单强制简体
+   报关草单/Invoice发票/Packing List装箱单/国内采购合同/送货单/入库单/供应商报价单
+   （物流申报要素为独立Excel文件不走 safeRender，由 xlsLogiDecl 自己的 jianAll 关卡负责） */
+const JIAN_LINE_DOCS=['报关草单','Invoice发票','Packing List装箱单','国内采购合同','送货单','入库单','供应商报价单'];
 /* v3.11ah 客户向单据(询价单/报价单)表外信息行：運輸方式 + 最終目的國，空项整体省略 */
 function qInfoLineOf(d){
   const _h=(d&&d.header)||{};
@@ -3042,7 +3049,7 @@ function builtin(name,data){
     {{#each lines}}<tr><td>N/M</td><td>{{name}}</td><td>{{model}}</td><td>{{boxCnt}}</td><td>{{qty}}</td><td>{{gw}}</td><td>{{nw}}</td></tr>{{/each}}
     <tr><td colspan="3">Total</td><td>{{boxCount}}</td><td>{{totalQty}}</td><td>{{totalGW}}</td><td>{{totalNW}}</td></tr></table>${sealBlockHtml((data&&data.header&&data.header.shipper)||'')}`;
   if(name==='销售合同'){
-    const _tm=String((data&&data.header&&data.header.transMode)||'').replace(/^\d+\s*/,'').replace(/航空运输|空运/g,'空運').replace(/水路运输|海运/g,'水路運輸').replace(/陆运/g,'陸運');
+    const _tm=transModeT((data&&data.header&&data.header.transMode)||'');   /* v3.11ai 统一走 transModeT: 全量繁体(旧写法漏铁路/公路/邮件/其他) */
     const _cc=String((data&&data.header&&data.header.currency)||'CNY 人民币');
     const _cur=((_cc.split(' ')[1]||'人民币').replace(/人民币/g,'人民幣').replace(/欧元/g,'歐元'))+'（'+((_cc.split(' ')[0]||'CNY').toUpperCase())+'）';
     const _tq=(data&&data.lines||[]).reduce((s,l)=>s+(Number(l.qty)||0),0);
@@ -3380,7 +3387,7 @@ function renderPLHtml(data){
     +'<tr><td colspan="3">Total</td>'+totalCrate+'<td>'+totalQty+'</td><td>'+totalGW.toFixed(2)+'</td><td>'+totalNW.toFixed(2)+'</td></tr></table>';
 }
 function safeRender(type,data,extraData){
-  if(type==='Packing List装箱单') return renderPLHtml(Object.assign({},data,{boxCount:physicalBoxCount(data.lines||[])}));
+  if(type==='Packing List装箱单') return jianAll(renderPLHtml(Object.assign({},data,{boxCount:physicalBoxCount(data.lines||[])})));   /* v3.11ai 简体线关卡(与 Excel 侧一致) */
   let _data=data;
   if(type==='报关草单'){
     /* 报关件数与 PL 同源：按物理箱号去重，不再取归并的 boxCnt 求和(wh14172 由 69→10) */
@@ -3401,7 +3408,16 @@ function safeRender(type,data,extraData){
   if(/\{\{[\/#]|\{\{each/.test(html)&&tplOf(type)){
     html=renderTpl(builtin(type,_data),_data);
   }
-  return extraData?renderTpl(html,extraData):html;
+  let _out=extraData?renderTpl(html,extraData):html;
+  /* v3.11ai 繁体线单据整单强制繁体（渲染后关卡）：
+     builtin 里的 hardT(...) 只覆盖【模板静态文字】，数据值是渲染后才插入的，不在转换范围内
+     （漏转实例：客户发票的品名/银行名/国别、销售合同的地址/材质、询价报价单的材质/供应商名）。
+     此处对最终 HTML 整单 hardT，覆盖预览/HTML下载/Word/打印全部出口；hardT 幂等，已繁体不变。 */
+  if(TANG_LINE_DOCS.indexOf(type)>=0)_out=hardT(_out);
+  /* v3.11ai 简体线同样在渲染后整单 jianAll：Excel 侧早有 jianAll 关卡，HTML/Word 侧原先没有
+     → 同一份单据 Excel 是简体、HTML 带繁体（品名/材质/供应商名/档案地址若录繁体即触发）。此处对称收口。 */
+  else if(JIAN_LINE_DOCS.indexOf(type)>=0)_out=jianAll(_out);
+  return _out;
 }
 /* ============== 单证中心：生成/下载留痕 + 快照(30份LRU, 总量≤2MB) ============== */
 function dcLog(act,dftId,type,fmt,html,extra){
@@ -3984,7 +4000,7 @@ function xlsSalesContract(d){
   const A=H.partyA||{}, B=H.partyB||{};
   const aName=A.name||H.consignee||'';
   const bName=B.nameT||hardT(B.name||H.shipper||'');   /* v3.10.13 乙方=销售合同(繁)字段优先,原值hardT兜底 */
-  const tr=String(H.transMode||'').replace(/^\d+\s*/,'').replace(/航空运输|空运/g,'空運').replace(/水路运输|海运/g,'水路運輸').replace(/陆运/g,'陸運');
+  const tr=transModeT(H.transMode||'');   /* v3.11ai 统一走 transModeT: 全量繁体(旧写法漏铁路/公路/邮件/其他) */
   const _cc=String(H.currency||'CNY 人民币');
   const cur=((_cc.split(' ')[0]||'CNY').toUpperCase());
   const curDisp=((_cc.split(' ')[1]||'人民币').replace(/人民币/g,'人民幣').replace(/欧元/g,'歐元'))+'（'+cur+'）';
