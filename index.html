@@ -3177,10 +3177,11 @@ function builtin(name,data){
     </table>
     </div>{{/each}}</div>`;
   /* v3.11v 询价单（整票）新增：客户→出口公司那一端，整票一份、不按供应商拆分（明细=原始行逐行，恒 M0） */
+  /* v3.11ah 表外信息行: 運輸方式 + 最終目的國(草单表头自动带出, 繁体, 空值整行省略) */
   if(name==='询价单(整票)')return `<div style="font-size:12px;max-width:660px;margin:0 auto;font-family:'Microsoft YaHei',sans-serif">
     <div style="border:1px solid #999;padding:12px 16px;margin:10px 0">
     <p style="margin:2px 0">客　　戶：{{header.consignee}}</p>
-    <p style="margin:2px 0">{{qInfoLine}}</p>   <!-- v3.11ah 運輸方式/最終目的國(空则整行省略内容) -->
+    <p style="margin:2px 0">{{qInfoLine}}</p>
     <h2 style="text-align:center;margin:4px 0;font-size:16px;letter-spacing:6px">詢　價　單</h2>
     <table border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
     <tr><th>序號</th><th>產品名稱</th><th>型號</th><th>材質標準</th><th>單位</th><th>數量</th><th>單價</th></tr>
@@ -3188,10 +3189,11 @@ function builtin(name,data){
     <tr><td colspan="5" style="text-align:right"><b>合計</b></td><td style="text-align:right"><b>{{qAllQtyTotal}}</b></td><td></td></tr>
     </table>
     </div></div>`;
+  /* v3.11ah 表外信息行: 運輸方式 + 最終目的國(草单表头自动带出, 繁体, 空值整行省略) */
   if(name==='销售报价单')return `<div style="font-size:12px;max-width:660px;margin:0 auto;font-family:'Microsoft YaHei',sans-serif">
     <div style="border:1px solid #999;padding:12px 16px;margin:10px 0">
     <h2 style="text-align:center;margin:4px 0;font-size:16px">{{shipperFan}}銷售報價單</h2>
-    <p style="margin:2px 0">{{qInfoLine}}</p>   <!-- v3.11ah 運輸方式/最終目的國(空则整行省略内容) -->
+    <p style="margin:2px 0">{{qInfoLine}}</p>
     <table border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
     <tr><th>序號</th><th>產品名稱</th><th>型號</th><th>材質標準</th><th>單位</th><th>數量</th><th>單價</th></tr>
     {{#each qrows}}<tr><td style="text-align:center">{{_i}}</td><td>{{nameF}}</td><td>{{model}}</td><td>{{matF}}</td><td style="text-align:center">{{unitF}}</td><td style="text-align:right">{{qty}}</td><td style="text-align:right">{{sales}}</td></tr>{{/each}}
