@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261218：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式与最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)</span>
+  <span class="sub" style="opacity:.75" title="若与最新说明不一致请 Ctrl+Shift+R 硬刷新">构建 v20261222：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式与最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -2406,7 +2406,7 @@ function ncOfLine(l){
   return s?ncHitSupplier(s.supplier||s.factory):null;
 }
 const MON_CATALOG={
- A:[{id:'A1',t:'表头必填项齐全(9项报关要素+发票号/销售交货日期/采购交货日期)'},{id:'A2',t:'贸易国≠运抵国(转售场景应区分)'},{id:'A3',t:'成交方式与运费/保费一致(非FOB需核对)'},{id:'A4',t:'申报要素无空值(品牌类型/HS齐全)'},{id:'A5',t:'HS为10位商品编号'},{id:'A6',t:'法定计量单位与申报单位匹配'},{id:'A7',t:'单价×数量=总价(金额一致)'},{id:'A8',t:'毛重≥净重'},{id:'A9',t:'币制与随附发票一致'},{id:'A10',t:'生产销售单位=境内发货人(铁律)'},{id:'A11',t:'归类归并正确(同HS+同要素+同单价可归并)'},{id:'A12',t:'出口享惠与目的国协定一致'},{id:'A13',t:'商品项数≤50项/单(海关总署公告2019-18号)'},{id:'A14',t:'交货日期≥签订日期(销售/采购合同防倒签)'},{id:'A15',t:'净重自洽(净≈毛/隐含皮重超界/同票离群,WARN)'},{id:'A16',t:'发票号规范(格式/日期晚于签订日期,WARN)'},{id:'A17',t:'明细行合计=表头合计(毛/净)'},{id:'A18',t:'表头毛/净重≥1(单一窗口录入规则)'},{id:'A19',t:'件数≠0(报关单填制规范:件数不得为0)'}],
+ A:[{id:'A1',t:'表头必填项齐全(9项报关要素+发票号/销售交货日期/采购交货日期)'},{id:'A2',t:'贸易国≠运抵国(转售场景应区分)'},{id:'A3',t:'成交方式与运费/保费一致(非FOB需核对)'},{id:'A4',t:'申报要素无空值(品牌类型/HS齐全)'},{id:'A5',t:'HS为10位商品编号'},{id:'A6',t:'法定计量单位与申报单位匹配'},{id:'A7',t:'单价×数量=总价(金额一致)'},{id:'A8',t:'毛重≥净重'},{id:'A9',t:'币制与随附发票一致'},{id:'A10',t:'生产销售单位=境内发货人(铁律)'},{id:'A11',t:'归类归并正确(同HS+同要素+同单价可归并)'},{id:'A12',t:'出口享惠与目的国协定一致'},{id:'A13',t:'商品项数≤50项/单(海关总署公告2019-18号)'},{id:'A14',t:'交货日期≥签订日期(销售/采购合同防倒签)'},{id:'A15',t:'净重自洽(净≈毛/隐含皮重超界/同票离群,WARN)'},{id:'A16',t:'发票号规范(格式/日期晚于签订日期,WARN)'},{id:'A17',t:'明细行合计=表头合计(毛/净)'},{id:'A18',t:'表头毛/净重≥1(单一窗口录入规则)'},{id:'A19',t:'件数≠0(报关单填制规范:件数不得为0)'},{id:'A20',t:'规格型号≤255字节(单一窗口申报上限)'}],
  B:[{id:'B1',t:'采购进项发票与报关单品名/数量一致(票流一致)'},{id:'B2',t:'应退税额=Σ不含税采购价×实际退税率(按编码率×供应商主体孰低)'},{id:'B3',t:'供货企业具退税资格'},{id:'B4',t:'换汇成本合理'},{id:'B5',t:'商品退税率与HS匹配'},{id:'B6',t:'收汇完成(资金流一致)'},{id:'B7',t:'同票多品类不同退税率分项核算'},{id:'B8',t:'申报日期在退税申报期内'},{id:'B9',t:'申报价>成本(防倒挂)'},{id:'B10',t:'货源地与供应商档案一致(退税归属)'},{id:'B11',t:'归集加权申报价≥组内最高采购价(防倒挂·不含税口径)'},{id:'B12',t:'供应商合规闸(黑名单供应商禁止合规出口)'}]
 };
 function runMonitor(did){
@@ -2493,6 +2493,35 @@ function runMonitor(did){
     const _bad=_pk<=0;
     add('A','A19','件数≠0(报关单填制规范:件数不得为0)',_bad?'BLOCK':'OK',!_bad,
       _bad?('件数=0——单一窗口禁止填报 0；请核对解析结果是否含有效箱号/箱数'):'件数='+_pk+'（总箱数口径）');
+  })();
+  /* A20 规格型号≤255字节（2026-12-22 用户定稿）：单一窗口申报上限，GBK 口径（中文2字节）。
+     面板级 WARN + 锁定出单时硬阻断（confirmDraft）。超限时静默试跑 M0~M7×供应商开关共16种组合，
+     找「项数≤50 且最长申报串≤255」的可行组合，给一键切换建议（复用 applySuggest，不新增归并逻辑）。
+     判定口径与界面汇总行完全一致：byteLen(specDetail(l).xl)。 */
+  let _sp255Sug=null;
+  (function(){
+    const _bl=function(l){return byteLen(String(specDetail(l).xl||''));};
+    const _over=L.filter(function(l){return _bl(l)>255;});
+    const _ok=_over.length===0;
+    let _m='';
+    if(_ok){_m='全部 '+L.length+' 项申报串 ≤255 字节（最长 '+Math.max.apply(null,[0].concat(L.map(_bl)))+' 字节）';}
+    else{
+      _m=_over.length+' 项超 255 字节：'+_over.slice(0,3).map(function(l){return '第'+(L.indexOf(l)+1)+'项 '+String(l.sku||'').slice(0,28)+' '+_bl(l)+' 字节（超 '+(_bl(l)-255)+'）';}).join('；')+(_over.length>3?('…共 '+_over.length+' 项'):'')+'——单一窗口申报上限，本单不可锁定出单';
+      const _src=(d.rawLines&&d.rawLines.length)?d.rawLines:L;
+      const _multiSup=new Set(_src.map(function(x){return consolidatedSupplier(x.supplier||'');})).size>1;
+      MODES.forEach(function(m){(_multiSup?[true]:[false,true]).forEach(function(sp){
+        let t=null;try{t=mergeLines(_src,m.id,sp);}catch(e){return;}
+        if(!t.length||t.length>50)return;                 /* 撞 50 项上限不算可行 */
+        let mx=0;t.forEach(function(l){const b=_bl(l);if(b>mx)mx=b;});
+        if(mx>255)return;
+        if(!_sp255Sug||t.length<_sp255Sug.n)_sp255Sug={mode:m.id,sup:sp,n:t.length,maxBytes:mx,kind:'sp255'};
+      });});
+      if(_sp255Sug){
+        if((d.mergeMode||'M0')===_sp255Sug.mode&&!!d.mergeSup===!!_sp255Sug.sup)_sp255Sug=null;   /* 当前即最优：防御 */
+        else _m+=' 💡建议切换到 '+_sp255Sug.mode+(_sp255Sug.sup?'+供应商分行':'')+'（'+_sp255Sug.n+' 项 · 最长申报串 '+_sp255Sug.maxBytes+' 字节 ≤255）';
+      }else _m+=' 💡各归并组合均超 255 字节或超 50 项上限，需人工拆项申报';
+    }
+    add('A','A20','规格型号≤255字节(单一窗口申报上限)',_ok?'OK':'WARN',_ok,_m);
   })();
   const a5=L.every(l=>/^\d{10}$/.test(l.hs));
   add('A','A5','HS为10位商品编号',a5?'OK':'BLOCK',a5,'HS非10位');
@@ -2588,7 +2617,7 @@ function runMonitor(did){
     const _cat=Object.keys(MON_CATALOG).reduce((a,c)=>a.concat(MON_CATALOG[c].map(x=>x.id)),[]);
     DB.monSync={missing:_cat.filter(id=>_exec.indexOf(id)<0),extra:_exec.filter(id=>_cat.indexOf(id)<0),at:new Date().toLocaleString()};
   })();
-  d.monitor={list:R,block,warn,suggest:_b11Sug};save();renderDrafts();
+  d.monitor={list:R,block,warn,suggest:(_sp255Sug||_b11Sug)};save();renderDrafts();
 }
 function renderMonitor(m,did){
   let h=`<div class="monitor"><div class="mh">监控结果：`;
@@ -2607,7 +2636,13 @@ function renderMonitor(m,did){
     :`<details><summary class="mline" style="cursor:pointer"><span class="ic badge ok">✓</span><span><b>${_rest.length} 项通过</b>（点击展开复查）</span></summary>`;
   _rest.forEach(r=>{h+=`<div class="mline"><span class="ic badge ok">✓</span><span><b>[${r.cat}${r.id}]</b> ${r.desc}</span></div>`;});
   h+='</details>';
-  if(m.suggest&&did)h+=`<div class="mline"><span class="ic badge ok">💡</span><span>已试跑 16 种归并组合：建议切换 <b>${m.suggest.mode}${m.suggest.sup?'+供应商分行':''}</b>（拆为 ${m.suggest.n} 行，预计全部通过） <button class="primary" style="padding:2px 10px;font-size:11px" onclick="applySuggest('${did}')">一键切换</button></span></div>`;
+  if(m.suggest&&did){
+    const _sg=m.suggest;
+    const _st=(_sg.kind==='sp255')
+      ? ('已试跑 16 种归并组合：建议切换 <b>'+_sg.mode+(_sg.sup?'+供应商分行':'')+'</b>（'+_sg.n+' 项 · 最长申报串 '+_sg.maxBytes+' 字节 ≤255）')
+      : ('已试跑 16 种归并组合：建议切换 <b>'+_sg.mode+(_sg.sup?'+供应商分行':'')+'</b>（拆为 '+_sg.n+' 行，预计全部通过）');
+    h+=`<div class="mline"><span class="ic badge ok">💡</span><span>${_st} <button class="primary" style="padding:2px 10px;font-size:11px" onclick="applySuggest('${did}')">一键切换</button></span></div>`;
+  }
   h+='</div>';return h;
 }
 /* B11 一键拆行（2026-10-12）：按 monitor.suggest 切换归并组合并重跑监控；复用 mergeLines，不新增归并逻辑 */
@@ -2625,6 +2660,9 @@ function confirmDraft(did){
   const d=DB.drafts.find(x=>x.id===did);if(!d)return;
   if(!d.monitor)runMonitor(did); /* B11 配套：监控已过期/未跑时锁定前强制重跑（runMonitor 内部会写回 d.monitor） */
   if(d.monitor&&d.monitor.block){alert('存在阻断项，先修复再锁定');return;}
+  /* v3.11p A20（2026-12-22 用户定稿）：255 字节是单一窗口硬上限，面板只作 WARN 提示，但锁定出单时硬阻断 */
+  const _a20=d.monitor&&d.monitor.list&&d.monitor.list.find(function(r){return r.id==='A20';});
+  if(_a20&&!_a20.ok){alert('存在超 255 字节的规格型号（单一窗口申报上限）——不可锁定出单：\n'+String(_a20.msg||'').replace(/💡/g,'\n'));return;}
    if((d.rawLines||d.lines||[]).some(l=>l._apMissing)){alert('存在 AP 缺价行（红标所示），先到「AP 价表」补价并重算，再锁定');return;}   /* v3.11 */
    d.confirmed=true;
   /* 采购合同按一级供应商(归集后签约主体)出；明细保留二级原工厂
