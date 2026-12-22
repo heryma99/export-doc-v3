@@ -2083,7 +2083,7 @@ function renderDrafts(){
     <div class="field"><label>电话</label><input value="${H.declPhone||''}" onchange="setHeader('${d.id}','declPhone',this.value)"></div>
     <div class="field"><label>自报自缴</label><input value="${H.selfPay||''}" onchange="setHeader('${d.id}','selfPay',this.value)" placeholder="是/否"></div>
   </div>`;
-  let t='<table><thead><tr><th style="width:40px">项号</th><th>SKU</th><th>品名</th><th>HS</th><th>材质</th><th>规格型号(要素)</th><th>申报价</th><th>成本</th><th>数量</th><th>毛/净重</th><th>纸箱规格</th><th>供应商</th><th>归类</th></tr></thead><tbody>';
+  let t='<table><thead><tr><th style="width:40px">项号</th><th>SKU</th><th>品名</th><th>HS</th><th>材质</th><th>规格型号(要素)</th><th>申报价</th><th>成本</th><th>数量</th><th>毛/净重</th><th>纸箱规格</th><th>供应商</th><th>合规</th><th>归类</th></tr></thead><tbody>';
   let hasOver=false;   /* v2.21：行内超255字节标记，供旧版归并检测 */
   d.lines.forEach((l,i)=>{
     const _sd=specDetail(l);
@@ -2108,6 +2108,7 @@ function renderDrafts(){
       <td>${l.mat}</td><td style="font-size:11px;${over?'color:var(--bad);font-weight:600':''}">${spec}${over?' ⚠超255字节':''}${specTag?' '+specTag:''}</td>
       <td>${l.decl}</td><td>${l.cost}</td><td>${l.qty}</td><td>${l.gw}/${l.nw}</td>
       <td>${l.box}</td><td>${l.supplier}</td>
+      <td>${(()=>{const _v=(d._complianceViolations||[]).filter(x=>x.lineIdx===i+1);return _v.length?('<span class="badge warn" title="'+esc(_v.map(x=>x.src).join('；'))+'">⚠ '+_v.map(x=>x.ruleId+' '+x.dim).join('/')+'</span>'):'<span style="color:var(--ok);font-size:11px">✓ 合规</span>';})()}</td>
       <td><button class="ghost" onclick="openCls('${d.id}',${i})">选HS</button></td></tr>`;});
   t+='</tbody></table>';
   const mh=d.monitor?renderMonitor(d.monitor,d.id):(d.confirmed?'':'<div class="monitor"><div class="mh" style="color:var(--mut)">⚠ 监控已过期或未运行（上次运行后价格有改动）——点「重跑监控」，锁定时也会自动重跑</div></div>');
@@ -2405,9 +2406,94 @@ function ncOfLine(l){
   const s=(typeof getSku==='function')?getSku(l.sku):null;
   return s?ncHitSupplier(s.supplier||s.factory):null;
 }
+/* ===== 归并合规规则库（B' 2026-12-22）=====
+   每条规则自带法规出处 + 核对日期；无出处的判定不进系统。
+   本表只用于【监控判定】，不参与归并键、不改任何档位输出、不改用户数据。 */
+const COMPLIANCE_RULES=[
+ {id:'C0',dim:'如实申报',src:'海关总署令第277号 第六条',desc:'对申报内容真实性、准确性、完整性、规范性承担法律责任',checkedOn:'2026-12-22',hard:true},
+ {id:'C1',dim:'商品编号',src:'海关总署公告2019年第18号 第三十四条',desc:'10位商品编号须相同',checkedOn:'2026-12-22',hard:true},
+ {id:'C2',dim:'申报要素',src:'海关总署公告2019年第18号 第三十五条第(一)(二)(九)项',desc:'品名/材质/品牌/织造/性别/鞋面/鞋底/种类/用途须同质；品牌类型必填',checkedOn:'2026-12-22',hard:true},
+ {id:'C3',dim:'计量单位',src:'海关总署公告2019年第18号 第三十六条；退税办法第二十三条(一)',desc:'法定第一/第二/成交计量单位须同质，且与购进凭证相符',checkedOn:'2026-12-22',hard:true},
+ {id:'C4',dim:'审价合理性',src:'单一窗口归并规则(单价取总价和数量的商)；2019年第18号 第三十七条',desc:'加权均价为官方口径；仅组内价格离散度>30%时提示',checkedOn:'2026-12-22',hard:false},
+ {id:'C5',dim:'币制',src:'海关总署公告2019年第18号 第三十九条',desc:'按《货币代码表》填报，整单同一',checkedOn:'2026-12-22',hard:true},
+ {id:'C6',dim:'原产国',src:'海关总署公告2019年第18号 第四十条',desc:'同批货物原产地不同的分别填报',checkedOn:'2026-12-22',hard:true},
+ {id:'C7',dim:'最终目的国',src:'海关总署公告2019年第18号 第四十一条',desc:'同批货物最终目的国不同的分别填报',checkedOn:'2026-12-22',hard:true},
+ {id:'C8',dim:'境内货源地',src:'海关总署公告2019年第18号 第四十二条',desc:'出口货物产地或最早发货地',checkedOn:'2026-12-22',hard:true},
+ {id:'C9',dim:'征免性质',src:'海关总署公告2019年第18号(一份报关单只允许一种征免性质)',desc:'整单单一征免性质',checkedOn:'2026-12-22',hard:true},
+ {id:'C10',dim:'退税率',src:'财政部 税务总局公告2026年第11号 (三)',desc:'适用不同实际退税率的出口业务应分开报关、核算并申报',checkedOn:'2026-12-22',hard:true},
+ {id:'C11',dim:'项号上限',src:'海关总署公告2019年第18号(项号≤50)',desc:'商品项数不超过50项/单',checkedOn:'2026-12-22',hard:false},
+ {id:'C12',dim:'规格型号',src:'单一窗口申报字段长度限制(GBK ≤255字节)',desc:'规格型号申报串≤255字节',checkedOn:'2026-12-22',hard:true},
+ {id:'C13',dim:'不得归并',src:'海关总署公告2018年第23号 第八条',desc:'出口应税商品/因管理需要需单列的商品不得归并',checkedOn:'2026-12-22',hard:true},
+ {id:'C14',dim:'逻辑关系',src:'海关总署公告2026年第167号(2027-01-01施行)',desc:'申报项目之间及与单证之间的逻辑关系合理性',checkedOn:'2026-12-22',hard:false},
+ {id:'C15',dim:'型号与单价',src:'单一窗口归并规则；黄埔海关12360答复',desc:'归并后型号可不同、单价可不同；归并前提不含成交价',checkedOn:'2026-12-22',hard:false}
+];
+function complianceRule(id){return COMPLIANCE_RULES.find(r=>r.id===id)||{id:id,dim:id,src:'',desc:'',hard:false};}
+
+/* 归并行要素取值（与 specMap 同一套 fallback，避免「键判相同但申报串显示不同」） */
+function _cmpElem(l,k){
+  switch(k){
+    case 'nm':return l.name||'';
+    case 'mat':return l.mat||'';
+    case 'brand':return l.brand||'';
+    case 'kind':return l.kind||l.name||'';
+    case 'upmat':return l.upmat||l.mat||'';
+    case 'solemat':return l.soleMat||l.solemat||'';
+    case 'use':return l.use||'';
+    case 'weave':{const h=String(l.hs||'').replace(/\D/g,'').slice(0,2);return h==='61'?'针织':(h==='62'?'梭织':'');}
+    case 'gender':{const h=String(l.hs||'').replace(/\D/g,'').slice(0,2);return (h==='61'||h==='62')?'女式':'';}
+    default:return '';
+  }
+}
+/* A21 判定：逐行检查归并行成员是否违反硬规则。
+   返回 [{lineIdx,sku,ruleId,dim,detail,src}]；只读 _members，不改任何数据。
+   旧草单无 _members → 跳过（不误报）。 */
+function complianceViolations(lines){
+  const out=[];
+  (lines||[]).forEach((l,i)=>{
+    const mem=(l&&l._members&&l._members.length>1)?l._members:null;
+    if(!mem)return;                                   /* 旧草单/未归并 → 跳过 */
+    /* C2 申报要素同质（weave/gender 由 HS 派生，组内必然一致 → 不查） */
+    const ent=hsEntryOf(l.hs).entry;
+    if(ent){
+      const need=ent.seq.filter(k=>k!=='sku'&&k!=='spu'&&k!=='weave'&&k!=='gender');
+      need.forEach(k=>{
+        const vals=[...new Set(mem.map(m=>String(_cmpElem(m,k)||'')))];
+        if(vals.size>1){
+          const r=complianceRule('C2');
+          out.push({lineIdx:i+1,sku:String(l.sku||'').slice(0,40),ruleId:'C2',dim:(SEQ_CN[k]||k),
+            detail:'组内 '+mem.length+' SKU 的'+(SEQ_CN[k]||k)+'不一致（'+vals.slice(0,3).join(' / ')+'）→ 合并行只写首行',
+            src:r.src});
+        }
+      });
+    }
+    /* C3 计量单位同质 */
+    const units=[...new Set(mem.map(m=>String(m.unit||'')))];
+    if(units.length>1){
+      const r=complianceRule('C3');
+      const dist={};mem.forEach(m=>{const u=String(m.unit||'');dist[u]=(dist[u]||0)+1;});
+      out.push({lineIdx:i+1,sku:String(l.sku||'').slice(0,40),ruleId:'C3',dim:'计量单位',
+        detail:'组内 '+mem.length+' SKU 单位不一致（'+Object.keys(dist).map(u=>u+'×'+dist[u]).join('、')+'）→ 合并行单位栏只写首行',
+        src:r.src});
+    }
+  });
+  return out;
+}
+/* B13：同一票内实际退税率档位统计。eff=null（编码未收录）跳过，不参与。 */
+function rebateTiersOf(lines){
+  const tiers={};
+  (lines||[]).forEach(l=>{
+    let eff=null;
+    try{ const r=lineRebate(l); eff=(r&&r.eff!=null)?r.eff:null; }catch(e){eff=null;}
+    if(eff==null)return;
+    const k=String(eff);
+    (tiers[k]=tiers[k]||[]).push(l);
+  });
+  return tiers;
+}
+
 const MON_CATALOG={
- A:[{id:'A1',t:'表头必填项齐全(9项报关要素+发票号/销售交货日期/采购交货日期)'},{id:'A2',t:'贸易国≠运抵国(转售场景应区分)'},{id:'A3',t:'成交方式与运费/保费一致(非FOB需核对)'},{id:'A4',t:'申报要素无空值(品牌类型/HS齐全)'},{id:'A5',t:'HS为10位商品编号'},{id:'A6',t:'法定计量单位与申报单位匹配'},{id:'A7',t:'单价×数量=总价(金额一致)'},{id:'A8',t:'毛重≥净重'},{id:'A9',t:'币制与随附发票一致'},{id:'A10',t:'生产销售单位=境内发货人(铁律)'},{id:'A11',t:'归类归并正确(同HS+同要素+同单价可归并)'},{id:'A12',t:'出口享惠与目的国协定一致'},{id:'A13',t:'商品项数≤50项/单(海关总署公告2019-18号)'},{id:'A14',t:'交货日期≥签订日期(销售/采购合同防倒签)'},{id:'A15',t:'净重自洽(净≈毛/隐含皮重超界/同票离群,WARN)'},{id:'A16',t:'发票号规范(格式/日期晚于签订日期,WARN)'},{id:'A17',t:'明细行合计=表头合计(毛/净)'},{id:'A18',t:'表头毛/净重≥1(单一窗口录入规则)'},{id:'A19',t:'件数≠0(报关单填制规范:件数不得为0)'},{id:'A20',t:'规格型号≤255字节(单一窗口申报上限)'}],
- B:[{id:'B1',t:'采购进项发票与报关单品名/数量一致(票流一致)'},{id:'B2',t:'应退税额=Σ不含税采购价×实际退税率(按编码率×供应商主体孰低)'},{id:'B3',t:'供货企业具退税资格'},{id:'B4',t:'换汇成本合理'},{id:'B5',t:'商品退税率与HS匹配'},{id:'B6',t:'收汇完成(资金流一致)'},{id:'B7',t:'同票多品类不同退税率分项核算'},{id:'B8',t:'申报日期在退税申报期内'},{id:'B9',t:'申报价>成本(防倒挂)'},{id:'B10',t:'货源地与供应商档案一致(退税归属)'},{id:'B11',t:'归集加权申报价≥组内最高采购价(防倒挂·不含税口径)'},{id:'B12',t:'供应商合规闸(黑名单供应商禁止合规出口)'}]
+ A:[{id:'A1',t:'表头必填项齐全(9项报关要素+发票号/销售交货日期/采购交货日期)'},{id:'A2',t:'贸易国≠运抵国(转售场景应区分)'},{id:'A3',t:'成交方式与运费/保费一致(非FOB需核对)'},{id:'A4',t:'申报要素无空值(品牌类型/HS齐全)'},{id:'A5',t:'HS为10位商品编号'},{id:'A6',t:'法定计量单位与申报单位匹配'},{id:'A7',t:'单价×数量=总价(金额一致)'},{id:'A8',t:'毛重≥净重'},{id:'A9',t:'币制与随附发票一致'},{id:'A10',t:'生产销售单位=境内发货人(铁律)'},{id:'A11',t:'归类归并正确(同HS+同要素+同单价可归并)'},{id:'A12',t:'出口享惠与目的国协定一致'},{id:'A13',t:'商品项数≤50项/单(海关总署公告2019-18号)'},{id:'A14',t:'交货日期≥签订日期(销售/采购合同防倒签)'},{id:'A15',t:'净重自洽(净≈毛/隐含皮重超界/同票离群,WARN)'},{id:'A16',t:'发票号规范(格式/日期晚于签订日期,WARN)'},{id:'A17',t:'明细行合计=表头合计(毛/净)'},{id:'A18',t:'表头毛/净重≥1(单一窗口录入规则)'},{id:'A19',t:'件数≠0(报关单填制规范:件数不得为0)'},{id:'A20',t:'规格型号≤255字节(单一窗口申报上限)'},{id:'A21',t:'归并合规性(申报要素/计量单位齐备·WARN)'}],
+ B:[{id:'B1',t:'采购进项发票与报关单品名/数量一致(票流一致)'},{id:'B2',t:'应退税额=Σ不含税采购价×实际退税率(按编码率×供应商主体孰低)'},{id:'B3',t:'供货企业具退税资格'},{id:'B4',t:'换汇成本合理'},{id:'B5',t:'商品退税率与HS匹配'},{id:'B6',t:'收汇完成(资金流一致)'},{id:'B7',t:'同票多品类不同退税率分项核算'},{id:'B8',t:'申报日期在退税申报期内'},{id:'B9',t:'申报价>成本(防倒挂)'},{id:'B10',t:'货源地与供应商档案一致(退税归属)'},{id:'B11',t:'归集加权申报价≥组内最高采购价(防倒挂·不含税口径)'},{id:'B12',t:'供应商合规闸(黑名单供应商禁止合规出口)'},{id:'B13',t:'同票多退税率档位(应分开报关·WARN)'}]
 };
 function runMonitor(did){
   const d=DB.drafts.find(x=>x.id===did);const R=[];let block=0,warn=0;
@@ -2609,6 +2695,27 @@ function runMonitor(did){
     } else {
       add('B','B12','供应商合规闸(黑名单供应商禁止合规出口)','OK',true,'本票不涉及黑名单供应商（在册 '+_bl.length+' 家）');
     }
+  })();
+  /* A21 归并合规性（B' 2026-12-22）：只读判定，不改归并/数据；WARN 级，不计入 block */
+  (function(){
+    const _v=complianceViolations(L);
+    if(!_v.length){add('A','A21','归并合规性(申报要素/计量单位齐备)','OK',true,'归并各行申报要素齐备、计量单位同一');return;}
+    const _byRule={};_v.forEach(x=>{(_byRule[x.ruleId]=_byRule[x.ruleId]||[]).push(x);});
+    const _msg=Object.keys(_byRule).map(k=>{
+      const a=_byRule[k],r=complianceRule(k);
+      return k+' '+r.dim+' '+a.length+' 处（第'+a.slice(0,3).map(x=>x.lineIdx).join('/')+'项'+(a.length>3?'…':'')+'）';
+    }).join('；')+' —— 出处: '+complianceRule(_v[0].ruleId).src;
+    add('A','A21','归并合规性(申报要素/计量单位齐备)','WARN',false,_msg);
+    d._complianceViolations=_v;   /* 供行级徽标读取；只读字段，不改单据数据 */
+  })();
+  /* B13 同票多退税率档位（B' 2026-12-22）：eff=null 跳过；WARN 级 */
+  (function(){
+    const _tiers=rebateTiersOf(L);
+    const _ks=Object.keys(_tiers).sort((a,b)=>(+b)-(+a));
+    if(_ks.length<=1){add('B','B13','同票多退税率档位(应分开报关)','OK',true,_ks.length?('本票实际退税率 '+_ks.join('%')+'%（单一档）'):'无可判定退税率(编码未收录)');return;}
+    const _m=_ks.map(k=>k+'%('+_tiers[k].length+'行)').join('、');
+    add('B','B13','同票多退税率档位(应分开报关)','WARN',false,
+      '本票含 '+_ks.length+' 档实际退税率: '+_m+' → 建议分票申报；出处: 财政部 税务总局公告2026年第11号 (三)');
   })();
   /* 单源自检（2026-10-12 方案B）：实际执行的规则 id 集合 vs MON_CATALOG，不一致写 DB.monSync，设置中心标红报警。
      注意 id 本身已含 A/B 前缀（cat 是分组、id 是唯一键），直接用 r.id 比对，勿拼 cat+id（会变 AA1 双前缀）。 */
