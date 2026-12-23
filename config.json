@@ -1,6 +1,6 @@
 {
   "_v": "export-doc-v3-config",
-  "_at": "2026-12-23T08:31:31.483Z",
+  "_at": "2026-12-23T09:12:17.034Z",
   "parties": {
     "shippers": [
       "井太兰(东莞)贸易有限公司",
@@ -68,7 +68,7 @@
       },
       "SOYAMA LIMITED": {
         "addr": "ROOM 30 34/F TIMES SQUARE TOWER ONE 1 MATHESON STREET CAUSEWAY BAY HK",
-        "contact": "Helln",
+        "contact": "Hellen",
         "email": "product@soyamagroup.com",
         "priceSetId": "D",
         "rate": 0.15,
