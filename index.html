@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="构建 v20261222：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261222：归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(与A20同口径)/255切段预算取组内最大前缀(M1-M7全档位核查)/归并合规监控A21+B13(带法规出处)</span>
+  <span class="sub" style="opacity:.75" title="#[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261223：客户发票Excel改用无字印章(其他单据保留仅供报关用)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -4726,17 +4726,19 @@ function clearSeal(name){
 }
 function sealSet(k,v){if(k==='on'){SEAL.on=v;localStorage.setItem('v3.sealOn',v?'1':'0');}else{SEAL.wm=v;localStorage.setItem('v3.sealWm',v?'1':'0');}}
 /* 按主体取印章: 档案 seal → 内置资产名取 SEAL.uris / dataURI 直接用; 未维护返回 null(不盖章) */
-function sealUriOf(shipper){
+function sealUriOf(shipper,clean){
   const nm=String(shipper||'').trim();
   if(!nm)return null;
   const p=partyProfile(nm)||{};
   let sv=String(p.seal||'').trim();
   /* 默认发货人未显式维护时, 用内置资产章兜底(保持既有输出) */
-  if(!sv&&nm===DEFAULT_SEAL_SHIPPER)sv=SEAL.wm?'seal_decl.png':'seal_clean.png';
+  if(!sv&&nm===DEFAULT_SEAL_SHIPPER)sv=(clean||!SEAL.wm)?'seal_clean.png':'seal_decl.png';
   if(!sv)return null;
   if(SEAL_ASSETS[sv]){
     /* 内置资产名 → SEAL.uris 的键是 clean/decl(无扩展名); 用显式映射避免正则替换 */
     var _k=(sv==='seal_decl.png')?'decl':'clean';
+    /* v20261223 客户发票 sheet 固定用无「仅供报关用」字样的内置章; 自定义上传章不受影响 */
+    if(clean&&_k==='decl')_k='clean';
     return SEAL.uris[_k]||null;
   }
   if(sv.indexOf('data:image/')===0)return sv;
@@ -4751,22 +4753,27 @@ function sealBlockHtml(shipper){
 function sealWorkbookAll(wb,shipper){
   if(!SEAL.on)return;
   var uri=sealUriOf(shipper);
+  var uriClean=sealUriOf(shipper,true);
   if(!uri||typeof ExcelJS==='undefined')return;
-  var imgId=null;
+  var imgId=null,imgCleanId=null;
   try{ imgId=wb.addImage({base64:uri,extension:'png'}); }catch(e){ console.warn('seal img fail',e); return; }
+  if(uriClean&&uriClean!==uri){ try{ imgCleanId=wb.addImage({base64:uriClean,extension:'png'}); }catch(e){ console.warn('seal clean img fail',e); } }
   wb.worksheets.forEach(function(ws){
     try{
-      /* v3: 仅 Invoice发票 / Packing List装箱单 盖章 */
+      /* v3: 仅 Invoice发票 / Packing List装箱单 / 客户发票(Excel 误盖页) 盖章 */
       var nm=String(ws.name||'');
       var hit=/invoice/i.test(nm)||/packing/i.test(nm);
-      if(!hit){ ws.eachRow(function(row,rn){ if(rn>8||hit)return;
+      var isCustInv=/客户发票/.test(nm);   /* v20261223 客户发票 sheet 识别 */
+      if(!hit&&!isCustInv){ ws.eachRow(function(row,rn){ if(rn>8||hit||isCustInv)return;
           row.eachCell({includeEmpty:false},function(cell){
             var v=cell.value;
             if(v&&v.richText)v=v.richText.map(function(t){return t.text;}).join('');
             v=String(v==null?'':v);
             if(v.indexOf('Invoice No')>=0||v.indexOf('Ctn.No.')>=0)hit=true;
+            if(v.indexOf('Payment Method: With T/T')>=0)isCustInv=true;
           }); }); }
-      if(hit){ var lr=(ws.actualRowCount||0); if(lr>0)ws.addImage(imgId,{tl:{col:6,row:lr+0.4},ext:{width:95,height:95},editAs:'oneCell'}); }
+      if(isCustInv)hit=true;
+      if(hit){ var lr=(ws.actualRowCount||0); if(lr>0)ws.addImage(isCustInv&&imgCleanId?imgCleanId:imgId,{tl:{col:6,row:lr+0.4},ext:{width:95,height:95},editAs:'oneCell'}); }
     }catch(e){ console.warn('seal sheet fail',ws.name,e); }
   });
 }
