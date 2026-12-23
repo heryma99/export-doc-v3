@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="#[2026-12-23] 印章两版化(档案seal无字+sealDecl报关仅供报关用;祥拓双版录入) | #[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261223：档案印章两版化(报关带仅供报关用/客户发票无字)</span>
+  <span class="sub" style="opacity:.75" title="#[2026-12-23] 全单据新增下载PDF(打印另存·矢量清晰·零依赖) | #[2026-12-23] 印章两版化(档案seal无字+sealDecl报关仅供报关用;祥拓双版录入) | #[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261223：全单据新增下载PDF(打印另存·矢量清晰·零依赖)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -3400,6 +3400,7 @@ function renderOut(){
         <button class="small" onclick="previewDoc(${docI},${idx})">预览全部</button>
         <button class="small" onclick="downloadDoc(${docI},${idx})">下载全部</button>
         ${o.type==='国内采购合同'?'<button class="small" onclick="downloadDocWord('+docI+','+idx+')">下载Word</button>':''}
+        <button class="small" onclick="downloadDocPdf(${docI},${idx})">下载PDF(全部)</button>
         <button class="small xbtn" onclick="downloadDocXlsx(${docI},${idx})">下载EXCEL(工作簿)</button></div>`;
       /* v3.11t 方案A: 组头保留整组按钮(上方),每份提升为独立顶层卡片+单份按钮 */
       h+='</div>';
@@ -3408,7 +3409,7 @@ function renderOut(){
         const _sub=o.type==='国内采购合同'?('采购金额 '+c.amount):('合计数量 '+c.qtyTotal);
         h+=`<div class="docout" style="margin-bottom:10px">
           <div class="toolbar" style="margin:0 0 6px"><button class="small" onclick="previewOne(${docI},${idx},${ci})">预览此份</button>
-            <button class="small" onclick="downloadOne(${docI},${idx},${ci})">下载此份</button><button class="small xbtn" onclick="downloadOneXlsx(${docI},${idx},${ci})">下载EXCEL</button><b style="margin-left:6px">${ci+1}/${_cs.length} · ${o.type} · ${c.supplier}</b><span style="color:var(--mut);font-size:11px">${c.count}项 · ${_sub}${o.type==='入库单'?' · 入库单号 '+c.rkNo:''}</span></div>
+            <button class="small" onclick="downloadOne(${docI},${idx},${ci})">下载此份</button><button class="small" onclick="downloadOnePdf(${docI},${idx},${ci})">下载PDF</button><button class="small xbtn" onclick="downloadOneXlsx(${docI},${idx},${ci})">下载EXCEL</button><b style="margin-left:6px">${ci+1}/${_cs.length} · ${o.type} · ${c.supplier}</b><span style="color:var(--mut);font-size:11px">${c.count}项 · ${_sub}${o.type==='入库单'?' · 入库单号 '+c.rkNo:''}</span></div>
           <div style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:#111;font-size:11px">${one}</div></div>`;
       });
       return;
@@ -3421,6 +3422,7 @@ function renderOut(){
         <button class="small" onclick="previewDoc(${docI},${idx})">预览</button>
         <button class="small" onclick="downloadDoc(${docI},${idx})">下载</button>
         ${o.type==='销售合同'?`<button class="small" onclick="downloadDocWord(${docI},${idx})">下载Word</button>`:''}
+        <button class="small" onclick="downloadDocPdf(${docI},${idx})">下载PDF</button>
         <button class="small xbtn" onclick="downloadDocXlsx(${docI},${idx})">下载EXCEL</button></div>
       ${stillBroken?'<p style="color:red;font-size:12px;margin:2px 0">⚠ 模板渲染异常（残留未处理的模板标签）。请到「设置→模板管理」重置该模板，或检查数据完整性。</p>':''}
       <div style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:#111;font-size:11px">${preview}</div></div>`;
@@ -3446,6 +3448,7 @@ function renderOut(){
     }catch(e){}
     h+=`<div class="docout"><div class="toolbar" style="margin:0 0 6px">
       <h4 style="margin:0 8px 0 0">物流申报要素模板</h4>
+      <button class="small" onclick="downloadLogiDeclPdf(${docI})">下载PDF</button>
       <button class="small" onclick="dlLogiDeclSingle(${docI})">下载EXCEL</button>
       <span style="color:var(--mut);font-size:11px">文件名 {合同号}_物流申报要素模板.xlsx</span></div>
       <div style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;font-size:11px">${pv}</div></div>`;
@@ -3715,6 +3718,79 @@ function downloadDoc(docI,idx){const doc=DB.docs[docI];const o=doc.out[idx];cons
   if(o.type==='送货单'||o.type==='入库单'){var _fv='';const _cs2=data.contracts||[];_cs2.forEach(c=>{const one=safeRender(o.type,Object.assign({},data,{contracts:[c]}));if(!_fv)_fv=one;dl((c._no||exportNo(data))+'_'+o.type+'_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'HTML×'+_cs2.length,_fv);return;}
   const _h=safeRender(o.type,data);dcLog('dl',doc.dftId,o.type,'Word',_h);dl((o.type==='报关草单'?exportFname(data)+'_报关草单':((o.type==='销售报价单'||o.type==='询价单(整票)')?docLabel(o.type)+'_'+dtStamp():exportNo(data)+'_'+docLabel(o.type))),_h);}
 function downloadCurrent(){const {doc,idx}=_cur;downloadDoc(doc,idx);}
+/* ========== 全单据「下载PDF」（打印另存·零依赖·矢量清晰，2026-12-23）==========
+   与预览/下载同源 safeRender，繁体/简体关卡、印章、自定义模板自动继承；
+   仅新增函数与按钮，不改任何现有导出路径与用户数据。 */
+function _pdfLandscape(type){return ['报关草单','物流申报要素模板'].indexOf(type)>=0;}
+function _pdfHead(title,landscape){
+  const _t=String(title||'单据').replace(/[<>&"']/g,'');
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+_t+'</title>'
+    +'<style>@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:10mm 8mm;}'
+    +'html,body{margin:0;padding:0;background:#fff;color:#000}'
+    +'button,.toolbar,.noprint{display:none!important}'
+    +'img{max-width:100%}table{page-break-inside:auto}tr{page-break-inside:avoid;page-break-after:auto}thead{display:table-header-group}'
+    +'.pdf-page-break{page-break-before:always}'
+    +'</style></head><body>';
+}
+function _pdfPrint(html,title,landscape){
+  try{
+    const w=window.open('','_blank');
+    if(!w){alert('浏览器拦截了打印窗口，请允许弹出窗口后重试');return false;}
+    w.document.open();w.document.write(_pdfHead(title,landscape)+html+'</body></html>');w.document.close();
+    w.focus();setTimeout(function(){try{w.print();}catch(e){}},300);
+    return true;
+  }catch(e){alert('PDF 打印页打开失败：'+e.message);return false;}
+}
+function _pdfDocName(o,data){
+  if(o.type==='报关草单')return exportFname(data)+'_报关草单';
+  if(o.type==='销售报价单'||o.type==='询价单(整票)')return docLabel(o.type)+'_'+dtStamp();
+  return exportNo(data)+'_'+docLabel(o.type);
+}
+function downloadDocPdf(docI,idx){
+  try{
+    const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),_lc=_pdfLandscape(o.type);
+    let _html='';
+    if(o.type==='国内采购合同'||o.type==='送货单'||o.type==='入库单'||o.type==='供应商报价单'||o.type==='询价单'){
+      const _cs=_contractsOf(o,data);
+      if(!_cs.length){alert('没有可导出的单据');return;}
+      _html=_cs.map(function(c,ci){return (ci?'<div class="pdf-page-break"></div>':'')+safeRender(o.type,Object.assign({},data,{[_contractsKey(o)]:[c]}));}).join('');
+    }else{
+      _html=safeRender(o.type,data);
+    }
+    dcLog('gen',doc.dftId,o.type,'打印PDF',_html);
+    _pdfPrint(_html,_pdfDocName(o,data),_lc);
+  }catch(e){alert('PDF 导出失败：'+e.message);}
+}
+function downloadOnePdf(docI,idx,ci){
+  try{
+    const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),c=_contractsOf(o,data)[ci];
+    if(!c){alert('未找到该份单据');return;}
+    const _no=c._no||exportNo(data);
+    const _html=safeRender(o.type,Object.assign({},data,{[_contractsKey(o)]:[c]}));
+    dcLog('gen',doc.dftId,o.type,'打印PDF单份·'+c.supplier,_html);
+    _pdfPrint(_html,_no+'_'+o.type+'_'+c.supplier,_pdfLandscape(o.type));
+  }catch(e){alert('PDF 导出该份失败：'+e.message);}
+}
+function downloadLogiDeclPdf(docI){
+  try{
+    const data=buildData(DB.docs[docI]);
+    const _src=(data.rawLines&&data.rawLines.length)?data.rawLines:(data.lines||[]);
+    const _all=mergeLines(_src.map(function(x){return Object.assign({},x);}),'M0',false);
+    if(!_all.length){alert('暂无可用的商品明细');return;}
+    const _hd=['序号','品名','海关HS编码','品牌','型号','品牌类型','出口享惠','其他申报要素'];
+    const _esc=function(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;');};
+    let _html='<table style="border-collapse:collapse;width:100%;font-size:11px;color:#111"><tr>'
+      +_hd.map(function(t){return '<th style="border:1px solid #bbb;padding:3px 5px;background:#f2f2f2;font-weight:bold">'+t+'</th>';}).join('')+'</tr>'
+      +_all.map(function(l,i){const ent=hsEntryOf(l.hs).entry;
+        let other='⚠ 要素序列待填('+(l.hs||'?')+')';
+        if(ent){const mp=specMap(l);const ps=ent.seq.map(function(k){return mp[k];});
+          while(ps.length&&(ps[ps.length-1]==null||String(ps[ps.length-1]).trim()===''))ps.pop();other=ps.join('|');}
+        return '<tr>'+[i+1,l.name||'',l.hs||'',l.brand||'',l.model||l.sku||'',resolveBrandType(l),l.enjoys||'0',other]
+          .map(function(v){return '<td style="border:1px solid #bbb;padding:3px 5px">'+_esc(v)+'</td>';}).join('')+'</tr>';}).join('')+'</table>';
+    _pdfPrint(_html,exportNo(data)+'_物流申报要素模板',true);
+  }catch(e){alert('PDF 导出失败：'+e.message);}
+}
+
 /* 通用下载：Chrome 127+ 对 URL.createObjectURL 的 Blob 同步下载会弹"需下载权限"。
    统一走 DataURL(FileReader)绕过。注：DataURL 不受 URL 长度限制影响（实际可到 50MB+）。 */
 function _dl(blob,fname){
