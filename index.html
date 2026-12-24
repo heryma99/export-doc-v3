@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="#[2026-12-24] 归并行_keys去重(销售合同型号列同一SKU不再重复) | #[2026-12-24] 签订地点取不到时置空并提示(不兜底【東莞】) | #[2026-12-24] 合同签订地点按境内发货人档案地址自动取数(城市名·建单快照·可手填覆盖) | #[2026-12-24] 出口公司收款账户精确匹配(户名须与主体一致·币种须相符·缺失阻断) | #[2026-12-23] 整套/批量/合并EXCEL不再自动多下独立申报要素文件(工作簿末页sheet保留) | #[2026-12-23] 全单据新增下载PDF(打印另存·矢量清晰·零依赖) | #[2026-12-23] 印章两版化(档案seal无字+sealDecl报关仅供报关用;祥拓双版录入) | #[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261224：归并行_keys去重(销售合同型号列不再重复SKU)</span>
+  <span class="sub" style="opacity:.75" title="#[2026-12-24] 必填字段与错误兜底全链路统一闸(方案A：账户/身份精确校验+保存闸+出口全闸+A17/A18 WARN) | #[2026-12-24] 归并行_keys去重(销售合同型号列同一SKU不再重复) | #[2026-12-24] 签订地点取不到时置空并提示(不兜底【東莞】) | #[2026-12-24] 合同签订地点按境内发货人档案地址自动取数(城市名·建单快照·可手填覆盖) | #[2026-12-24] 出口公司收款账户精确匹配(户名须与主体一致·币种须相符·缺失阻断) | #[2026-12-23] 整套/批量/合并EXCEL不再自动多下独立申报要素文件(工作簿末页sheet保留) | #[2026-12-23] 全单据新增下载PDF(打印另存·矢量清晰·零依赖) | #[2026-12-23] 印章两版化(档案seal无字+sealDecl报关仅供报关用;祥拓双版录入) | #[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261224：必填字段与错误兜底统一闸(方案A)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -594,13 +594,19 @@ function requireVat(supplier){
 /* v3.11w 出单统一闸(用户铁律: 供应商必须都维护, 没有的就报错): 一次性列出全部未维护供应商并阻断出单。
    修旧缺陷: requireVat 返回 null 时旧代码只在 items.map 里把单价写 'ERR' 就继续生成合同,
    条款3 仍回落写 13% → 同一份合同自相矛盾(单价 ERR + 条款13%)。 */
+/* 身份完整性问题（方案A）：未维护身份，或小规模征收率不在 {1,3} —— 返回中文问题文案，合格返回 null */
+function vatIssueOf(s){
+  var p=(DB.tier1Profiles||{})[s]||{};
+  if(p.vatType!=='gen'&&p.vatType!=='small') return '未维护纳税人身份（一般纳税人/小规模）';
+  if(p.vatType==='small'&&String(p.vatRate).trim()!=='1'&&String(p.vatRate).trim()!=='3') return '小规模纳税人征收率未维护或非法（仅允许 1% 或 3%）';
+  return null;
+}
 function requireVatAll(d){
-  var miss=[...new Set((d.contracts||[]).map(function(c){return consolidatedSupplier(c.supplier||'');}).filter(Boolean))].filter(function(s){
-    var p=(DB.tier1Profiles||{})[s]||{};
-    return p.vatType!=='gen'&&p.vatType!=='small';
-  });
+  var miss=[...new Set((d.contracts||[]).map(function(c){return consolidatedSupplier(c.supplier||'');}).filter(Boolean))].map(function(s){
+    var _m=vatIssueOf(s); return _m?(s+'：'+_m):null;
+  }).filter(Boolean);
   if(miss.length){
-    alert('以下供应商未维护纳税人身份（一般纳税人/小规模），请到 设置→供应商归集 维护后再出单：\n'+miss.join('\n'));
+    alert('以下供应商纳税人身份未维护完整，请到 设置→供应商归集 维护后再出单：\n'+miss.join('\n'));
     return false;
   }
   return true;
@@ -608,27 +614,35 @@ function requireVatAll(d){
 /* v3.11x 单份专用校验: 只查当前这一份的供应商, 不连坐其他供应商(用户定稿) */
 function requireVatOne(c){
   var s=consolidatedSupplier((c&&c.supplier)||'');
-  var p=(DB.tier1Profiles||{})[s]||{};
-  if(p.vatType!=='gen'&&p.vatType!=='small'){
-    alert('供应商「'+s+'」未维护纳税人身份（一般纳税人/小规模），请到 设置→供应商归集 维护后再出单');
-    return false;
-  }
+  var _m=vatIssueOf(s);
+  if(_m){ alert('供应商「'+s+'」'+_m+'，请到 设置→供应商归集 维护后再出单'); return false; }
   return true;
 }
-function requireAcctOne(c){
-  var s=String((c&&c.supplier)||'').trim();
-  if(!(DB.bankAccounts||[]).some(function(a){return String(a.owner||'').trim()===s;})){
-    alert('供应商「'+s+'」未绑定银行账户，请到 设置→银行账户维护 新增(owner=供应商名)并发布后再出单');
-    return false;
-  }
+/* 账户完整性问题（方案A）：字段缺失或币种与合同不符 —— 合格返回 null */
+function acctIssueOf(a,cur){
+  if(!a) return '未绑定银行账户';
+  if(!String(a.bank||'').trim()||!String(a.name||'').trim()||!String(a.no||'').trim()) return '银行账户开户行/户名/账号不完整';
+  var c=String(cur||'').split(' ')[0].toUpperCase(), ac=String(a.cur||'').split(' ')[0].toUpperCase();
+  if(c&&ac&&c!==ac) return '账户币种 '+ac+' 与合同币种 '+c+' 不符';
+  return null;
+}
+function _acctOfOwner(cur,s){
+  var arr=(DB.bankAccounts||[]).filter(function(a){return String(a.owner||'').trim()===s;});
+  return arr.filter(function(a){return !acctIssueOf(a,cur);})[0]||arr[0]||null;
+}
+function requireAcctOne(c,cur){
+  var s=String((c&&c.supplier)||'').trim(), _cur=cur||'';
+  var _m=acctIssueOf(_acctOfOwner(_cur,s),_cur);
+  if(_m){ alert('供应商「'+s+'」'+_m+'，请到 设置→银行账户 维护并发布后再出单'); return false; }
   return true;
 }
 /* v3.11u 乙方账户绑定检查: 采购合同出单前,每家一级供应商必须绑定自己的账户,禁止静默回退取他人账户 */
 function requireAcctAll(d){
-  var miss=(d.contracts||[]).filter(function(c){
-    return !(DB.bankAccounts||[]).some(function(a){return String(a.owner||'').trim()===String(c.supplier||'').trim();});
-  }).map(function(c){return c.supplier;});
-  if(miss.length){alert('以下供应商未绑定银行账户，请到 设置→银行账户维护 新增(owner=供应商名)并发布后再出单：\n'+miss.join('\n'));return false;}
+  var _cur=(d&&d.header&&d.header.currency)||'';
+  var miss=[...new Set((d.contracts||[]).map(function(c){return String(c.supplier||'').trim();}).filter(Boolean))].map(function(s){
+    var _m=acctIssueOf(_acctOfOwner(_cur,s),_cur); return _m?(s+'：'+_m):null;
+  }).filter(Boolean);
+  if(miss.length){alert('以下供应商银行账户未维护完整或币种不符，请到 设置→银行账户 维护并发布后再出单：\n'+miss.join('\n'));return false;}
   return true;
 }
 function vatLabelOf(supplier){
@@ -2570,7 +2584,7 @@ function runMonitor(did){
   })();
   /* A17 明细合计一致（2026-10-15 v2.30 第二批）：Σ明细行(毛/净)=表头——三单一致铁律的机器执行；无权威合计(旧草单)跳过 */
   (function(){
-    if(!d.sum){ add('A','A17','明细行合计=表头合计(毛/净)','OK',true,'无权威合计(旧草单)，跳过校验'); return; }
+    if(!d.sum){ add('A','A17','明细行合计=表头合计(毛/净)','WARN',false,'无权威合计(旧草单)，跳过自动校验，请人工核对明细与表头毛/净重'); return; }
     const _sgw=L.reduce((a,l)=>a+(+l.gw||0),0),_snw=L.reduce((a,l)=>a+(+l.nw||0),0);
     const _bad=Math.abs(_sgw-+d.sum.totalGW)>0.005||Math.abs(_snw-+d.sum.totalNW)>0.005;
     add('A','A17','明细行合计=表头合计(毛/净)',_bad?'BLOCK':'OK',!_bad,_bad?('明细Σ('+_sgw.toFixed(2)+'/'+_snw.toFixed(2)+'）≠表头('+d.sum.totalGW+'/'+d.sum.totalNW+')——请重新生单/重跑归并'):'Σ明细行=表头('+_sgw.toFixed(2)+'/'+_snw.toFixed(2)+'），三单一致'+(d.sum._alloc?'（本票行级无箱重，已按文件头权威合计比例分摊毛/净，请抽查单件重合理性）':''));
@@ -2578,7 +2592,7 @@ function runMonitor(did){
   /* A18 表头毛/净重≥1（2026-10-21 v2.33）：单一窗口录入规则（用户手册明文）——毛重/净重(表头)必填且需≥1，小于1须填1；
      权威合计(d.sum)优先，旧草单无合计跳过。WARN 级：小于1多为样品票，提示人工确认 */
   (function(){
-    if(!d.sum){ add('A','A18','表头毛/净重≥1(单一窗口录入规则)','OK',true,'无权威合计(旧草单)，跳过校验'); return; }
+    if(!d.sum){ add('A','A18','表头毛/净重≥1(单一窗口录入规则)','WARN',false,'无权威合计(旧草单)，跳过自动校验，请人工核对毛/净重≥1'); return; }
     const _tg=+d.sum.totalGW||0,_tn=+d.sum.totalNW||0;
     const _bad=(_tg>0&&_tg<1)||(_tn>0&&_tn<1);
     add('A','A18','表头毛/净重≥1(单一窗口录入规则)',_bad?'WARN':'OK',!_bad,
@@ -2784,6 +2798,8 @@ function confirmDraft(did){
   if(_a20&&!_a20.ok){alert('存在超 255 字节的规格型号（单一窗口申报上限）——不可锁定出单：\n'+String(_a20.msg||'').replace(/💡/g,'\n'));return;}
    if((d.rawLines||d.lines||[]).some(l=>l._apMissing)){alert('存在 AP 缺价行（红标所示），先到「AP 价表」补价并重算，再锁定');return;}   /* v3.11 */
    if(!requireShipperAcct(d))return;   /* 2026-12-24 出口公司未维护本主体名下银行账户 → 阻断出单 */
+   const _gd=buildData(d);
+   if(!requireVatAll(_gd)||!requireAcctAll(_gd))return;   /* 方案A 锁定出单前身份+供应商账户完整性 */
    d.confirmed=true;  /* 采购合同按一级供应商(归集后签约主体)出；明细保留二级原工厂
      v3.11v 供应商集合基准改原始行(rawLines)：跨供应商归并时供应商不会被并掉，各单据份数与实际一致 */
   const _supRaw=(d.rawLines&&d.rawLines.length)?d.rawLines:d.lines;
@@ -3669,6 +3685,7 @@ function downloadOne(docI,idx,ci){
   try{
     const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),c=_contractsOf(o,data)[ci];
     if(!c){alert('未找到该份单据');return;}
+    if(!requireExportGate(data,o.type,c))return;
     const _h=safeRender(o.type,Object.assign({},data,{[_contractsKey(o)]:[c]}));
     const _no=c._no||exportNo(data);
     dl(_no+'_'+o.type+'_'+c.supplier,_h);
@@ -3755,7 +3772,7 @@ function _pdfDocName(o,data){
 function downloadDocPdf(docI,idx){
   try{
     const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),_lc=_pdfLandscape(o.type);
-    if(needShipperAcct(o.type)&&!requireShipperAcct(data))return;   /* 出口公司银行账户闸门 */
+    if(!requireExportGate(data,o.type))return;   /* 方案A 统一出单前置闸 */
     let _html='';
     if(o.type==='国内采购合同'||o.type==='送货单'||o.type==='入库单'||o.type==='供应商报价单'||o.type==='询价单'){
       const _cs=_contractsOf(o,data);
@@ -3771,8 +3788,8 @@ function downloadDocPdf(docI,idx){
 function downloadOnePdf(docI,idx,ci){
   try{
     const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),c=_contractsOf(o,data)[ci];
-    if(needShipperAcct(o.type)&&!requireShipperAcct(data))return;   /* 出口公司银行账户闸门 */
     if(!c){alert('未找到该份单据');return;}
+    if(!requireExportGate(data,o.type,c))return;   /* 方案A 统一出单前置闸 */
     const _no=c._no||exportNo(data);
     const _html=safeRender(o.type,Object.assign({},data,{[_contractsKey(o)]:[c]}));
     dcLog('gen',doc.dftId,o.type,'打印PDF单份·'+c.supplier,_html);
@@ -3828,7 +3845,7 @@ function dlLogiDeclSingle(docI){/* v3.10.4 页面单独下载物流申报要素�
   else{ensureXLSX(function(){dlLogiDeclFile(doc,0);});}
 }
 function downloadAll(){const i=DB.sel.doc;const doc=DB.docs[i];doc.out.forEach((o,idx)=>downloadDoc(i,idx));/* v3.10.1 物流申报要素模板随整套(单据)一起生成 */ if(window.XLSX&&Object.keys(XLSX).length>1){dlLogiDeclFile(doc,900);} else {ensureXLSX(function(){dlLogiDeclFile(doc,300);});}}
-function printAll(){const doc=DB.docs[DB.sel.doc];let all='';doc.out.forEach(o=>{all+=safeRender(o.type,buildData(doc));});
+function printAll(){const doc=DB.docs[DB.sel.doc];let all='';const _pd=buildData(doc);if(!requireExportGate(_pd,_gateTypeOf(doc.out)))return;doc.out.forEach(o=>{all+=safeRender(o.type,_pd);});
   const w=window.open('');w.document.write('<html lang="zh-CN"><head><meta charset="UTF-8"><title>整套单据</title></head><body>'+all+'</body></html>');w.document.close();setTimeout(()=>w.print(),400);}
 
 /* ===================== EXCEL 导出（结构化重建，原生 .xlsx） ===================== */
@@ -4621,6 +4638,7 @@ async function composeSetWorkbook(doc,prefix){
   const hasTpl=!!window.__PURCHASE_TPL_B64__;
   /* v3.11w 出单统一闸: 采购合同/供应商报价单的单价与条款3 依赖供应商纳税人身份, 未维护→阻断整套导出 */
   if((hasPur||(doc.out||[]).some(function(o){return o.type==='供应商报价单';}))&&!requireVatAll(d))return null;
+  if(hasPur&&!requireAcctAll(d))return null;   /* 方案A 整套含采购合同 → 补供应商账户闸 */
   /* SheetJS 画非采购页 */
   const sj=XLSX.utils.book_new(); let addedSj=false;
   (doc.out||[]).forEach(function(o){
@@ -4893,7 +4911,7 @@ function downloadDocWord(docI,idx){
     const name=o.type==='国内采购合同'?'国内采购合同':o.type;
     let html='';
     if(o.type==='国内采购合同'){
-      if(!requireAcctAll(d))return;   /* v3.11u */
+      if(!requireAcctAll(d)||!requireVatAll(d))return;   /* 方案A 账户+身份双向阻断 */
       d.contracts.forEach((c,ci)=>{ html+=(ci?'<br style="page-break-before:always">':'')+renderTpl(builtin('国内采购合同'),Object.assign({},d,{contracts:[c]})); });
     } else {
       html=renderTpl(builtin(o.type,d),d);
@@ -4919,7 +4937,8 @@ function downloadAllXlsx(){
   ensureXLSX(function(){
     try{
       const doc=DB.docs[DB.sel.doc]; if(!doc){alert('暂无可导出的单据');return;}
-      if(!requireShipperAcct(buildData(doc)))return;   /* 出口公司银行账户闸门（整套含我方收款单据） */      dcLog('dl',doc.dftId,'整套单据','Excel多Sheet',safeRender('报关草单',buildData(doc)));
+      if(!requireExportGate(buildData(doc),_gateTypeOf(doc.out)))return;   /* 方案A 统一出单前置闸 */
+      dcLog('dl',doc.dftId,'整套单据','Excel多Sheet',safeRender('报关草单',buildData(doc)));
       /* 物流申报要素模板（v3.10.1）：整套导出时按 M0 逐款一行额外生成独立文件 */
       const hasPur=(doc.out||[]).some(function(o){return o.type==='国内采购合同';});
       /* 含采购页 → exceljs 合成单工作簿(采购页并入)；否则 SheetJS 多sheet */
@@ -4990,6 +5009,7 @@ function batchDownloadHTML(){
       try{
         const doc=DB.docs[docI]; if(!doc) return;
         const d=buildData(doc);
+        if(!requireExportGate(d,_gateTypeOf(doc.out)))return;   /* 方案A 统一出单前置闸 */
         doc.out.forEach(function(o){
           if(o.type==='国内采购合同'){
             d.contracts.forEach(function(c){
@@ -5013,6 +5033,7 @@ function batchDownloadXlsx(){
         setTimeout(function(){
           try{
             const doc=DB.docs[docI]; if(!doc) return;
+            if(!requireExportGate(buildData(doc),_gateTypeOf(doc.out)))return;   /* 方案A 统一出单前置闸 */
             dcLog('dl',doc.dftId,'整套单据(批量)','Excel',safeRender('报关草单',buildData(doc)));
             const hasPur=(doc.out||[]).some(function(o){return o.type==='国内采购合同';});
             const fname=exportNo(buildData(doc));
@@ -5048,6 +5069,7 @@ function batchDownloadMergedXlsx(){
         sels.forEach(function(docI,idx){
           setTimeout(function(){
             const doc=DB.docs[docI]; if(!doc) return;
+            if(!requireExportGate(buildData(doc),_gateTypeOf(doc.out)))return;   /* 方案A 统一出单前置闸 */
             dcLog('dl',doc.dftId,'整套单据(合并)','Excel',safeRender('报关草单',buildData(doc)));
             const hasPur=(doc.out||[]).some(function(o){return o.type==='国内采购合同';});
             const fname=exportNo(buildData(doc));
@@ -5311,18 +5333,18 @@ function partyEditSave(t,di){
   const gv=function(id){const e=document.getElementById(id);return e?String(e.value).trim():'';};
   const nv=gv('pe_name');
   if(!nv){alert('名称不能为空');return;}
+  /* 方案A 账期校验前置：任何改名/档案写入之前，避免部分落盘 */
+  if(t==='consignee'&&!gv('pe_payTerm')){
+    alert('客户「'+nv+'」的「货款账期」为必填项，不能留空。\n请填写后保存（如 月結30天 / 貨到付款）。');return;
+  }
   const old=t==='buyer'?DB.buyerParties[di]:DB.parties[t==='shipper'?'shippers':'consignees'][di];
   if(nv!==old&&!confirm('名称将由「'+old+'」改为「'+nv+'」。\n地址/联系人/邮箱档案会同步迁移；已生成草单中的旧名称不会自动更新。确认修改？'))return;
   if(nv!==old){if(t==='buyer')updBuyer(di,nv);else updParty(t,di,nv);}
   if(t==='shipper'){updCode(di,'usci',gv('pe_usci'));updCode(di,'reg',gv('pe_reg'));}
   if(t==='buyer'){setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'deliveryAddr',gv('pe_daddr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13e 采购主体字段完善: 存入按名称键控的共享档案表, 与发货人同名即同一份档案 */
      else {setPartyProfile(nv,'addr',gv('pe_addr'));setPartyProfile(nv,'contact',gv('pe_contact'));setPartyProfile(nv,'contactS',gv('pe_contactS'));setPartyProfile(nv,'tel',gv('pe_tel'));setPartyProfile(nv,'phone',gv('pe_phone'));setPartyProfile(nv,'email',gv('pe_email'));} /* v3.10.13 销售合同(繁)字段: 保存即硬转繁体 */
-  /* v3.11ab 客户货款账期必填: 留空阻断保存, 保持编辑态让用户补填 */
-  if(t==='consignee'){
-    const _pt=gv('pe_payTerm');
-    if(!_pt){alert('客户「'+nv+'」的「货款账期」为必填项，不能留空。\n请填写后保存（如 月結30天 / 貨到付款）。');return;}
-    setPartyProfile(nv,'payTerm',hardT(_pt));   /* 简体录入保存即硬转繁体 */
-  }
+  /* v3.11ab 客户货款账期必填（校验已前置，此处仅落盘） */
+  if(t==='consignee') setPartyProfile(nv,'payTerm',hardT(gv('pe_payTerm')));
   partyEdit=null;renderSetBody();
 }
 /* 采购主体 */
@@ -5345,19 +5367,28 @@ function delBank(i){if(DB.bankAccounts&&DB.bankAccounts.length>1){DB.bankAccount
 let bankEdit=false,bankEditSnap=null;
 function bankEditOn(){bankEditSnap=JSON.stringify({bi:DB.bankInfo||null,ba:DB.bankAccounts||[]});bankEdit=true;renderSetBody();}
 function bankEditCancel(){try{const _s=JSON.parse(bankEditSnap||'{}');if('bi' in _s)DB.bankInfo=_s.bi;if('ba' in _s)DB.bankAccounts=_s.ba;}catch(e){}bankEdit=false;bankEditSnap=null;renderSetBody();}
-function bankEditSave(){DB._bankDirty=true;bankEdit=false;bankEditSnap=null;save();renderSetBody();try{savedTip();}catch(e){}}
+function bankEditSave(){
+  /* 方案A 保存闸：币种/开户行/户名/账号必填；归属留空=出口公司收款时户名须与主体档案一致 */
+  var _bad=(DB.bankAccounts||[]).map(function(a,i){
+    var m=acctIssueOf(a,'');
+    if(!m&&!String(a.owner||'').trim()){
+      var _sh=(DB.parties.shippers||[]).map(function(x){return String(x||'').trim();});
+      if(_sh.indexOf(String(a.name||'').trim())<0) m='出口公司收款账户的户名须与境内发货人主体名称完全一致';
+    }
+    return m?('第 '+(i+1)+' 行：'+m):null;
+  }).filter(Boolean);
+  if(_bad.length){alert('银行账户未填写完整，不能保存：\n'+_bad.join('\n')+'\n\n请补齐后再保存（未落盘、未发布）。');return;}
+  DB._bankDirty=true;bankEdit=false;bankEditSnap=null;save();renderSetBody();try{savedTip();}catch(e){}
+}
 /* 按合同币种取收款账户：币种代码匹配优先(如 USD 美元→USD 户)，无则人民币户，再则第一个，兜底 bankInfo。
    owner 过滤：owner 为空/等于 name 参数的账户(客户发票/销售合同=出口公司收款) */
 function acctFor(cur,owner){
   const arr=DB.bankAccounts||[];
-  const own=owner?String(owner).trim():'';
-  const scoped=own?arr.filter(a=>String(a.owner||'').trim()===own):arr.filter(a=>!String(a.owner||'').trim());
-  const list=scoped.length?scoped:arr;
-  if(!list.length) return DB.bankInfo||{};
-  const c=(cur||'').split(' ')[0].toUpperCase();
-  return list.find(a=>String(a.cur||'').toUpperCase().indexOf(c)>=0)
-      || list.find(a=>String(a.cur||'').toUpperCase().indexOf('CNY')>=0)
-      || list[0];
+  const own=String(owner||'').trim();
+  const list=own?arr.filter(a=>String(a.owner||'').trim()===own):arr.filter(a=>!String(a.owner||'').trim());
+  const c=String(cur||'').split(' ')[0].toUpperCase();
+  /* 方案A：精确匹配，不回落 CNY / 首条 / bankInfo / 跨 owner */
+  return list.find(a=>c&&String(a.cur||'').split(' ')[0].toUpperCase()===c)||{};
 }
 /* 出口公司收款账户（2026-12-24 用户定稿）：精确匹配，不设通用兜底
    候选 = 户名(name) 精确等于出口公司名称，且 owner 为空或等于该主体（排除他人供应商户）
@@ -5389,6 +5420,27 @@ function requireShipperAcct(d){
 }
 /* 含我方收款账户栏的单据（出口公司缺账户时需阻断）；其他单据不受影响 */
 function needShipperAcct(type){return ['客户发票','Invoice发票','销售合同'].indexOf(type)>=0;}
+/* 统一出单前置闸（方案A）：按单据类型与范围（c=单份 / 无=整组）一次执行身份/账户/出口公司账户校验，
+   消除各导出格式闸门口径差异；物流申报要素模板不含价格与账户，不挂此闸 */
+function requireExportGate(d,type,c){
+  if(!d) return true;
+  if(type==='国内采购合同'||type==='供应商报价单'){
+    if(c){ if(!requireVatOne(c))return false; } else { if(!requireVatAll(d))return false; }
+  }
+  if(type==='国内采购合同'){
+    var _cur=(d.header&&d.header.currency)||'';
+    if(c){ if(!requireAcctOne(c,_cur))return false; } else { if(!requireAcctAll(d))return false; }
+  }
+  if(needShipperAcct(type)&&!requireShipperAcct(d))return false;
+  return true;
+}
+/* 整套类出口按 out 列表推断闸类型：含采购合同最严，其次供应商报价单，否则仅出口公司账户 */
+function _gateTypeOf(out){
+  var _t=(out||[]).map(function(o){return o.type;});
+  if(_t.indexOf('国内采购合同')>=0) return '国内采购合同';
+  if(_t.indexOf('供应商报价单')>=0) return '供应商报价单';
+  return null;
+}
 /* 主体档案：发货人/收货人/采购主体 → {addr,contact,email,tel}(单据自动引用) */
 function partyProfile(name){return (DB.parties.profiles&&DB.parties.profiles[name])||{};}
 /* 交货地点清洗（2026-10-13 用户要求）：档案地址兜底时去掉「N室」段（如 601室）；仅作用于兜底值，表头手填值保持原样 */
@@ -5430,17 +5482,25 @@ function setPartyProfile(name,f,v){if(!DB.parties.profiles)DB.parties.profiles={
 function saveScInfo(di){
   const s=DB.parties.shippers[di]; if(!s) return;
   const gv=function(id){const e=document.getElementById(id);return e?String(e.value).trim():'';};
-  setPartyProfile(s,'scName',hardT(gv('scI_'+di+'_name')));
-  setPartyProfile(s,'scAddr',hardT(gv('scI_'+di+'_addr')));
-  setPartyProfile(s,'scContact',hardT(gv('scI_'+di+'_contact')));
+  var _n=gv('scI_'+di+'_name'),_a=gv('scI_'+di+'_addr'),_c=gv('scI_'+di+'_contact');
+  setPartyProfile(s,'scName',hardT(_n));
+  setPartyProfile(s,'scAddr',hardT(_a));
+  setPartyProfile(s,'scContact',hardT(_c));
   setPartyProfile(s,'scEmail',gv('scI_'+di+'_email'));
   renderSetBody();
+  if(!_n||!_a||!_c) alert('销售合同（繁）有字段留空：生成时将自动用简体档案硬转繁体填充，不阻断出单。');
 }
 /* v2.18：行内自动保存的右下角反馈（"✓ 已保存"闪现 1.4s）—— 主体维护无保存按钮，靠它确认修改已生效 */
 function savedTip(){let t=document.getElementById('savedTipEl');if(!t){t=document.createElement('div');t.id='savedTipEl';t.style.cssText='position:fixed;right:18px;bottom:18px;z-index:99999;background:#123c26;color:#7fe0a7;border:1px solid #2a6b45;padding:6px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none';document.body.appendChild(t);}t.textContent='✓ 已保存';t.style.opacity='1';clearTimeout(t._h);t._h=setTimeout(function(){t.style.opacity='0';},1400);}
 /* 一级供应商档案：一级供应商 → {addr,contact,email,tel}(采购合同乙方信息) */
 function tier1Profile(name){return (DB.tier1Profiles&&DB.tier1Profiles[name])||{};}
-function setTier1Profile(name,f,v){if(!DB.tier1Profiles)DB.tier1Profiles={};if(!DB.tier1Profiles[name])DB.tier1Profiles[name]={};DB.tier1Profiles[name][f]=v;save();}
+function setTier1Profile(name,f,v){
+  if(f==='vatRate'&&(DB.tier1Profiles||{})[name]&&DB.tier1Profiles[name].vatType==='small'){
+    var _r=String(v==null?'':v).trim();
+    if(_r!=='1'&&_r!=='3'){alert('小规模纳税人征收率仅允许 1% 或 3%，请重新填写');renderSetBody();return;}
+  }
+  if(!DB.tier1Profiles)DB.tier1Profiles={};if(!DB.tier1Profiles[name])DB.tier1Profiles[name]={};DB.tier1Profiles[name][f]=v;save();
+}
 /* 退税用·供应商纳税人身份（缺省=一般纳税人 → 老数据不填即维持改造前行为）。切换后重渲染以联动征收率输入框的启用态 */
 function setVatType(name,v){setTier1Profile(name,'vatType',(v==='gen'||v==='small')?v:'');renderSetBody();}
 /* 供应商归集：二级工厂 → 一级签约主体(留空=不归集，自为一级) */
@@ -5544,6 +5604,8 @@ function copySharedDiag(){
 }
 /* 🚀 一键发布到云端：浏览器直接用 PAT 推 GitHub config.json */
 function publishConfig(){
+  var _bad=(DB.bankAccounts||[]).map(function(a,i){var m=acctIssueOf(a,'');return m?('第 '+(i+1)+' 行：'+m):null;}).filter(Boolean);
+  if(_bad.length){alert('银行账户未填写完整，禁止发布共享配置：\n'+_bad.join('\n'));return;}
   const token=(localStorage.getItem('v3.ghToken')||'').trim();
   if(!token){alert('当前源（'+_curOrigin()+'）未保存 GitHub 发布凭证。\n\n提示：凭证按源（协议+域名+端口）隔离保存，主站 / 镜像站 / 本地预览(127.0.0.1:端口) 三个空间互不相通——若你在主站保存过，请回到主站发布；或在此处重新输入一次。');return;}
   const cfg=buildSharedConfig();
@@ -5709,9 +5771,9 @@ function renderSetBody(){
         <div class="hd"><div class="bar" style="background:#378ADD"></div><p class="ttl">境内发货人</p><span class="cnt">${shippers.length} 个</span></div>
         <table><tr><th style="width:14%">名称</th><th style="width:13%">统一社会信用代码</th><th style="width:12%">海关注册编码</th><th style="width:17%">地址(销售合同乙方/采购合同甲方)</th><th style="width:8%">联系人</th><th style="width:8%">联系人(简体)</th><th style="width:7%">手机</th><th style="width:8%">电话</th><th style="width:12%">邮箱</th><th style="width:10%">印章</th><th style="width:8%">操作</th></tr><tbody>
           ${shippers.map((s,i)=>{const di=DB.parties.shippers.indexOf(s);const c=(DB.parties.codes&&DB.parties.codes[s])||{};const p=partyProfile(s);const ed=partyEdit&&partyEdit.t==='shipper'&&partyEdit.di===di;
-if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_usci" value="${esc(c.usci||'')}" placeholder="18位"></td><td><input id="pe_reg" value="${esc(c.reg||'')}" placeholder="10位"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><span class="muted" style="font-size:11px">保存后用此列上传印章</span></td><td><button class="btn add" onclick="partyEditSave('shipper',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
+if(ed)return `<tr><td><input id="pe_name" value="${esc(s)}"></td><td><input id="pe_usci" value="${esc(c.usci||'')}" placeholder="18位" title="建议维护18位统一社会信用代码" style="${c.usci&&String(c.usci).trim().length!==18?'border-color:var(--warn);background:#262014':''}"></td><td><input id="pe_reg" value="${esc(c.reg||'')}" placeholder="10位" title="建议维护10位海关注册编码" style="${c.reg&&String(c.reg).trim().length!==10?'border-color:var(--warn);background:#262014':''}"></td><td><input id="pe_addr" value="${esc(p.addr||'')}" placeholder="地址" title="未维护时合同签订地点/交货地点将无法自动取数" style="${!String(p.addr||'').trim()?'border-color:var(--warn);background:#262014':''}"></td><td><input id="pe_contact" value="${esc(p.contact||'')}" placeholder="联系人"></td><td><input id="pe_contactS" value="${esc(p.contactS||'')}" placeholder="简体,送货单用"></td><td><input id="pe_tel" value="${esc(p.tel||'')}" placeholder="手机"></td><td><input id="pe_phone" value="${esc(p.phone||'')}" placeholder="电话"></td><td><input id="pe_email" value="${esc(p.email||'')}" placeholder="邮箱"></td><td><span class="muted" style="font-size:11px">保存后用此列上传印章</span></td><td><button class="btn add" onclick="partyEditSave('shipper',${di})">保存</button> <button class="btn" onclick="partyEditOff()">取消</button></td></tr>`;
 
-return `<tr><td>${esc(s)}</td><td>${esc(c.usci||'')}</td><td>${esc(c.reg||'')}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td>${sealCellHtml(s)}</td><td><button class="btn" onclick="partyEditOn('shipper',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该发货人?'))delParty('shipper',${di})">删除</button></td></tr>`;}).join('')}
+return `<tr><td>${esc(s)}</td><td>${esc(c.usci||'')}${c.usci&&String(c.usci).trim().length!==18?' <span style="color:var(--warn)" title="建议18位统一社会信用代码">⚠</span>':''}</td><td>${esc(c.reg||'')}</td><td>${esc(p.addr||'<span style="color:var(--warn)" title="地址缺失：合同签订地点/交货地点将无法自动取数">⚠ 未维护</span>')}</td><td>${esc(p.contact||'')}</td><td>${esc(p.contactS||'')}</td><td>${esc(p.tel||'')}</td><td>${esc(p.phone||'')}</td><td>${esc(p.email||'')}</td><td>${sealCellHtml(s)}</td><td><button class="btn" onclick="partyEditOn('shipper',${di})">编辑</button> <button class="btn del" onclick="if(confirm('删除该发货人?'))delParty('shipper',${di})">删除</button></td></tr>`;}).join('')}
         </tbody></table>
         <div class="add"><input id="newParty_shipper" placeholder="+ 新增境内发货人"><button class="btn add" onclick="addParty('shipper')">添加</button></div>
       </div>
@@ -5727,7 +5789,7 @@ return `<tr><td>${esc(s)}</td><td>${esc(c.usci||'')}</td><td>${esc(c.reg||'')}</
               <label style="font-size:11px;color:#557d68">郵箱<br><input id="scI_${di}_email" value="${esc(p.scEmail||'')}" placeholder="原样填写, 不转换" style="width:170px"></label>
               <button class="btn add" onclick="saveScInfo(${di})" style="margin-bottom:2px">保存</button>
             </div>
-            <div style="font-size:11px;color:#8a93a3;margin-top:4px">录入简体保存时自动硬转繁体（OpenCC 全量单字表 2743 字对）；不填则销售合同生成时自动把现有简体字段硬转繁体。仅销售合同引用，送货单/采购合同不受影响</div>
+            <div style="font-size:11px;color:#8a93a3;margin-top:4px">录入简体保存时自动硬转繁体（OpenCC 全量单字表 2743 字对）；三项留空时保存会提示，生成销售合同时自动用简体档案硬转繁体填充（不阻断出单）。仅销售合同引用，送货单/采购合同不受影响</div>
           </div>`;}).join('')}
         ${shippers.length?'':'<p class="muted" style="margin:8px 10px">请先在「境内发货人」卡片添加发货人</p>'}
       </div>
