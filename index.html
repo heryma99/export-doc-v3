@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="#[2026-12-23] 整套/批量/合并EXCEL不再自动多下独立申报要素文件(工作簿末页sheet保留) | #[2026-12-23] 全单据新增下载PDF(打印另存·矢量清晰·零依赖) | #[2026-12-23] 印章两版化(档案seal无字+sealDecl报关仅供报关用;祥拓双版录入) | #[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261223：整套EXCEL不再多下独立申报要素文件(末页sheet保留·独立按钮保留)</span>
+  <span class="sub" style="opacity:.75" title="#[2026-12-24] 出口公司收款账户精确匹配(户名须与主体一致·币种须相符·缺失阻断) | #[2026-12-23] 整套/批量/合并EXCEL不再自动多下独立申报要素文件(工作簿末页sheet保留) | #[2026-12-23] 全单据新增下载PDF(打印另存·矢量清晰·零依赖) | #[2026-12-23] 印章两版化(档案seal无字+sealDecl报关仅供报关用;祥拓双版录入) | #[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261224：出口公司银行账户精确匹配(户名一致+币种相符+缺失阻断)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -2779,8 +2779,8 @@ function confirmDraft(did){
   const _a20=d.monitor&&d.monitor.list&&d.monitor.list.find(function(r){return r.id==='A20';});
   if(_a20&&!_a20.ok){alert('存在超 255 字节的规格型号（单一窗口申报上限）——不可锁定出单：\n'+String(_a20.msg||'').replace(/💡/g,'\n'));return;}
    if((d.rawLines||d.lines||[]).some(l=>l._apMissing)){alert('存在 AP 缺价行（红标所示），先到「AP 价表」补价并重算，再锁定');return;}   /* v3.11 */
-   d.confirmed=true;
-  /* 采购合同按一级供应商(归集后签约主体)出；明细保留二级原工厂
+   if(!requireShipperAcct(d))return;   /* 2026-12-24 出口公司未维护本主体名下银行账户 → 阻断出单 */
+   d.confirmed=true;  /* 采购合同按一级供应商(归集后签约主体)出；明细保留二级原工厂
      v3.11v 供应商集合基准改原始行(rawLines)：跨供应商归并时供应商不会被并掉，各单据份数与实际一致 */
   const _supRaw=(d.rawLines&&d.rawLines.length)?d.rawLines:d.lines;
   const suppliers=[...new Set(_supRaw.map(l=>consolidatedSupplier(l.supplier||'')))];
@@ -2996,7 +2996,7 @@ function buildData(doc){
     boxCount:d.sum?+d.sum.boxCount:totalBoxCount(lines),
     contractCount:contracts.length,
     rawLines:d.rawLines||[],   /* v3.10.3 修复：主 return 一直漏传 rawLines → 物流申报要素模板守卫恒 false 静默跳过（2026-11-23 用户反馈"看不到"根因）；新增字段不动其他字段 */
-    bankInfo:(function(){const _bk=Object.assign({},acctFor(d.header.currency)||{});_bk.bankT=_bk.bankT||hardT(_bk.bank||'');_bk.nameT=_bk.nameT||hardT(_bk.name||'');return _bk;})(),   /* v3.10.13h 销售合同銀行資訊繁体(人工bankT/nameT优先,hardT兜底) */
+    bankInfo:(function(){const _bk=Object.assign({},acctForExporter(d.header.currency,d.header.shipper)||{});_bk.bankT=_bk.bankT||hardT(_bk.bank||'');_bk.nameT=_bk.nameT||hardT(_bk.name||'');return _bk;})(),   /* v3.10.13h 销售合同銀行資訊繁体(人工bankT/nameT优先,hardT兜底) */
     bankAccounts:DB.bankAccounts||[],
     signDateCN:fmtDateCN(d.header.signDate),
     psignDateCN:fmtDateCN(d.header.pSignDate||d.header.signDate), /* v3.8 采购合同签订日期独立字段,缺省跟随销售合同日期 */
@@ -3676,6 +3676,7 @@ function downloadOneXlsx(docI,idx,ci){
   ensureXLSX(function(){
     try{
       const doc=DB.docs[docI],o=doc.out[idx],d=buildData(doc);
+      if(needShipperAcct(o.type)&&!requireShipperAcct(d))return;   /* 出口公司银行账户闸门 */
       const c=_contractsOf(o,d)[ci];
       if(!c){alert('未找到该份单据');return;}
       const _sn=supShort(c.supplier);
@@ -3711,6 +3712,7 @@ function previewDoc(docI,idx){_cur={doc:docI,idx};const doc=DB.docs[docI];const 
   dcLog('gen',doc.dftId,o.type,'预览',_h);}
 function closePrev(){document.getElementById('prevModal').classList.remove('open');}
 function downloadDoc(docI,idx){const doc=DB.docs[docI];const o=doc.out[idx];const data=buildData(doc);
+  if(needShipperAcct(o.type)&&!requireShipperAcct(data))return;   /* 出口公司银行账户闸门 */
   if(o.type==='国内采购合同'){if(!requireAcctAll(data)||!requireVatAll(data))return;var _first='';const _cp=data.contracts||[];_cp.forEach(c=>{const one=safeRender(o.type,Object.assign({},data,{contracts:[c]}));if(!_first)_first=one;dl((c._no||exportNo(data))+'_采购合同_'+c.supplier,one);});dcLog('dl',doc.dftId,o.type,'Word×'+_cp.length,_first);return;}
   /* 送货单/入库单/供应商报价单（v2.25）：每家一级供应商一份，文件名带供应商
      v3.11v 修正：safeRender 的第3参 extraData 不参与 {{#each}} 展开(实测每份文件会含全部供应商)，改为合并进 data */
@@ -3749,6 +3751,7 @@ function _pdfDocName(o,data){
 function downloadDocPdf(docI,idx){
   try{
     const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),_lc=_pdfLandscape(o.type);
+    if(needShipperAcct(o.type)&&!requireShipperAcct(data))return;   /* 出口公司银行账户闸门 */
     let _html='';
     if(o.type==='国内采购合同'||o.type==='送货单'||o.type==='入库单'||o.type==='供应商报价单'||o.type==='询价单'){
       const _cs=_contractsOf(o,data);
@@ -3764,6 +3767,7 @@ function downloadDocPdf(docI,idx){
 function downloadOnePdf(docI,idx,ci){
   try{
     const doc=DB.docs[docI],o=doc.out[idx],data=buildData(doc),c=_contractsOf(o,data)[ci];
+    if(needShipperAcct(o.type)&&!requireShipperAcct(data))return;   /* 出口公司银行账户闸门 */
     if(!c){alert('未找到该份单据');return;}
     const _no=c._no||exportNo(data);
     const _html=safeRender(o.type,Object.assign({},data,{[_contractsKey(o)]:[c]}));
@@ -4052,7 +4056,7 @@ function xlsTable(type,d){
        R6=A6:E6空+F6=付款方式:(16号)+G6=成交方式; R7=列头(7列,全简中); R8-R12=数据(A8:A12竖排合并N/M);
        R13=合计(CNY):(A13:F13合并)+G13=金额(单行); R14=唛头(A14:E14合并)+原产地(F14:G14合并);
        R15-R16=空; R17-23=RMB账户区(带框,简中); R24=空; R25-28=USD账户区(带框,简中) */
-    const rmb=acctFor('CNY 人民币')||{}, usd=acctFor('USD 美元')||{};
+    const _shp=(d&&d.header&&d.header.shipper)||''; const rmb=acctForExporter('CNY 人民币',_shp)||{}, usd=acctForExporter('USD 美元',_shp)||{};
     const vv=(x,dft)=>x||dft;
     /* R1 空行(无框) */ noB.push(r); r++;
     /* R2 标题 INVOICE(居中+18号粗体) */ 
@@ -4176,7 +4180,7 @@ function xlsTable(type,d){
        R14=Marks+Country(A14:E14合并只左右)+(F14:G14合并只左右);
        R15-R16=空; R17=Payment Method; R18=空; R19-23=RMB账户5行(无框);
        R24=空; R25-28=USD账户4行(无框) */
-    const rmb=acctFor('CNY 人民币')||{}, usd=acctFor('USD 美元')||{};
+    const _shp=(d&&d.header&&d.header.shipper)||''; const rmb=acctForExporter('CNY 人民币',_shp)||{}, usd=acctForExporter('USD 美元',_shp)||{};
     const vv=(x,dft)=>x||dft;
     /* R1 空 */ noB.push(r); r++;
     /* R2 标题 */ R[r]=R[r]||[]; for(let c=1;c<NC;c++) R[r][c]=''; R[r][0]={t:'s',v:'INVOICE',s:{alignment:{horizontal:'center',vertical:'center'},font:{sz:16,name:'宋体',bold:true}}}; addMerge(MG,r,0,6); noB.push(r); r++;
@@ -4235,7 +4239,7 @@ function xlsSalesContract(d){
   const curDisp=((_cc.split(' ')[1]||'人民币').replace(/人民币/g,'人民幣').replace(/欧元/g,'歐元'))+'（'+cur+'）';
   const destCn=hardT(cnCountry(H.destCountry)||'');   /* v3.10.13j 繁体 */
   const delivery=fmtDateCN(H.deliveryDate)||'';
-  const bk=acctFor(H.currency)||{};
+  const bk=acctForExporter(H.currency,H.shipper)||{};
   const gRows=[];                       /* 货品表行(表头+数据+總计) → 边框+数字右对齐 */
   /* 通栏 A-H（标题/编号/地点/日期/各條款正文） */
   const full=t=>{ putCell(R,r,0,t); addMerge(MG,r,0,7); r++; };
@@ -4712,6 +4716,7 @@ function downloadDocXlsx(docI,idx){
   ensureXLSX(function(){
     try{
       const doc=DB.docs[docI]; const o=doc.out[idx]; const d=buildData(doc);
+      if(needShipperAcct(o.type)&&!requireShipperAcct(d))return;   /* 出口公司银行账户闸门 */
       const _PUR=['国内采购合同','送货单','入库单'];
       const _QT=['供应商报价单','询价单'];
       const _cs0=_contractsOf(o,d);
@@ -4910,7 +4915,7 @@ function downloadAllXlsx(){
   ensureXLSX(function(){
     try{
       const doc=DB.docs[DB.sel.doc]; if(!doc){alert('暂无可导出的单据');return;}
-      dcLog('dl',doc.dftId,'整套单据','Excel多Sheet',safeRender('报关草单',buildData(doc)));
+      if(!requireShipperAcct(buildData(doc)))return;   /* 出口公司银行账户闸门（整套含我方收款单据） */      dcLog('dl',doc.dftId,'整套单据','Excel多Sheet',safeRender('报关草单',buildData(doc)));
       /* 物流申报要素模板（v3.10.1）：整套导出时按 M0 逐款一行额外生成独立文件 */
       const hasPur=(doc.out||[]).some(function(o){return o.type==='国内采购合同';});
       /* 含采购页 → exceljs 合成单工作簿(采购页并入)；否则 SheetJS 多sheet */
@@ -5350,6 +5355,36 @@ function acctFor(cur,owner){
       || list.find(a=>String(a.cur||'').toUpperCase().indexOf('CNY')>=0)
       || list[0];
 }
+/* 出口公司收款账户（2026-12-24 用户定稿）：精确匹配，不设通用兜底
+   候选 = 户名(name) 精确等于出口公司名称，且 owner 为空或等于该主体（排除他人供应商户）
+   取数 = 候选内按合同币种精确匹配；候选为空或无该币种 → 返回 {}（由 requireShipperAcct 阻断）
+   注：不回落 CNY、不取第一条 —— 币种必须与合同相符 */
+function acctForExporter(cur,shipper){
+  const s=String(shipper||'').trim();
+  if(!s) return {};
+  const arr=DB.bankAccounts||[];
+  const cand=arr.filter(function(a){
+    const nm=String(a.name||'').trim();
+    const ow=String(a.owner||'').trim();
+    return nm===s&&(!ow||ow===s);
+  });
+  if(!cand.length) return {};
+  const c=(cur||'').split(' ')[0].toUpperCase();
+  return cand.find(function(a){return String(a.cur||'').toUpperCase().indexOf(c)>=0;})||{};
+}
+/* 出口公司未维护本主体名下银行账户 → 阻断出单（对标供应商侧 requireAcctAll） */
+function requireShipperAcct(d){
+  const H=(d&&d.header)||{};
+  const s=String(H.shipper||'').trim();
+  if(!s) return true;
+  const cur=String(H.currency||'CNY 人民币');
+  const a=acctForExporter(cur,s);
+  if(a&&String(a.no||'').trim()) return true;
+  alert('出口公司「'+s+'」未维护'+cur+'银行账户（账户户名须与出口公司名称完全一致），请到 设置→银行账户 维护并发布共享配置后再出单。');
+  return false;
+}
+/* 含我方收款账户栏的单据（出口公司缺账户时需阻断）；其他单据不受影响 */
+function needShipperAcct(type){return ['客户发票','Invoice发票','销售合同'].indexOf(type)>=0;}
 /* 主体档案：发货人/收货人/采购主体 → {addr,contact,email,tel}(单据自动引用) */
 function partyProfile(name){return (DB.parties.profiles&&DB.parties.profiles[name])||{};}
 /* 交货地点清洗（2026-10-13 用户要求）：档案地址兜底时去掉「N室」段（如 601室）；仅作用于兜底值，表头手填值保持原样 */
@@ -5627,7 +5662,7 @@ function renderSetBody(){
     const buyers=(DB.buyerParties||[]).filter(s=>s&&s.trim()&&!hp.has(s.trim()));
     const consignees=DB.parties.consignees.filter(s=>s&&s.trim()&&!hp.has(s.trim()));
     const t1s=(DB.tier1Suppliers||[]).filter(s=>s&&s.trim()&&!hp.has(s.trim()));
-    h=`<div class="erp">
+    const exps=(DB.parties.shippers||[]).filter(s=>s&&String(s).trim());   /* 出口公司主体(可作为收款账户归属) */    h=`<div class="erp">
       <div class="cd">
         <div class="hd"><div class="bar" style="background:#378ADD"></div><p class="ttl">共享配置中心</p><span class="cnt">${sc.at?('更新于 '+sc.at.slice(0,16)+' · 发货人'+sc.shippers+' · 一级'+sc.t1+' · 归集'+sc.sup):'尚未拉取'}${sc.ok?' · ✅ 已同步':''}</span></div>
         <div style="display:flex;gap:8px;padding:10px 16px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)">
@@ -5697,7 +5732,7 @@ return `<tr><td>${esc(s)}</td><td>${esc(p.addr||'')}</td><td>${esc(p.contact||''
             <td><input value="${esc(b.bankT||'')}" title="${esc(b.bankT||'')}" placeholder="繁体,销售合同用(自动)" style="width:235px" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'bankT',this.value)"></td>
             <td><input value="${esc(b.nameT||'')}" title="${esc(b.nameT||'')}" placeholder="繁体,销售合同用(自动)" style="width:178px" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'nameT',this.value)"></td>
             <td><input value="${esc(b.no||'')}" title="${esc(b.no||'')}" placeholder="账号" style="width:132px" ${bankEdit?'':'readonly'} onchange="if(bankEdit)updBank(${i},'no',this.value)"></td>
-            <td><select ${bankEdit?'':'disabled'} onchange="if(bankEdit)updBank(${i},'owner',this.value)"><option value="">(出口公司收款)</option>${t1s.map(t=>`<option value="${esc(t)}" ${String(b.owner||'')===t?'selected':''}>${esc(t)}(采购收款)</option>`).join('')}</select></td>
+            <td><select ${bankEdit?'':'disabled'} onchange="if(bankEdit)updBank(${i},'owner',this.value)"><option value="">(未指定·按户名自动匹配)</option>${exps.map(t=>`<option value="${esc(t)}" ${String(b.owner||'')===t?'selected':''}>出口公司 · ${esc(t)}</option>`).join('')}${t1s.map(t=>`<option value="${esc(t)}" ${String(b.owner||'')===t?'selected':''}>${esc(t)}(采购收款)</option>`).join('')}</select></td>
             <td><button class="btn del" ${bankEdit?'':'style="visibility:hidden"'} onclick="if(bankEdit&&confirm('删除该账户?'))delBank(${i})">删除</button></td></tr>`).join('')}
           ${!(DB.bankAccounts||[]).length?`<tr><td colspan="7" class="muted" style="text-align:center">暂无账户，点下方「+ 添加账户」</td></tr>`:''}
         </tbody></table></div>   <!-- v3.10.14j 内容自适应+横向滚动, 列宽不再固定百分比截断 -->
