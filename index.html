@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="#[2026-12-24] 必填字段与错误兜底全链路统一闸(方案A：账户/身份精确校验+保存闸+出口全闸+A17/A18 WARN) | #[2026-12-24] 归并行_keys去重(销售合同型号列同一SKU不再重复) | #[2026-12-24] 签订地点取不到时置空并提示(不兜底【東莞】) | #[2026-12-24] 合同签订地点按境内发货人档案地址自动取数(城市名·建单快照·可手填覆盖) | #[2026-12-24] 出口公司收款账户精确匹配(户名须与主体一致·币种须相符·缺失阻断) | #[2026-12-23] 整套/批量/合并EXCEL不再自动多下独立申报要素文件(工作簿末页sheet保留) | #[2026-12-23] 全单据新增下载PDF(打印另存·矢量清晰·零依赖) | #[2026-12-23] 印章两版化(档案seal无字+sealDecl报关仅供报关用;祥拓双版录入) | #[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261224：必填字段与错误兜底统一闸(方案A)</span>
+  <span class="sub" style="opacity:.75" title="#[2026-12-24] 运抵国默认跟随最终目的国(手填保留) | #[2026-12-24] 必填字段与错误兜底全链路统一闸(方案A：账户/身份精确校验+保存闸+出口全闸+A17/A18 WARN) | #[2026-12-24] 归并行_keys去重(销售合同型号列同一SKU不再重复) | #[2026-12-24] 签订地点取不到时置空并提示(不兜底【東莞】) | #[2026-12-24] 合同签订地点按境内发货人档案地址自动取数(城市名·建单快照·可手填覆盖) | #[2026-12-24] 出口公司收款账户精确匹配(户名须与主体一致·币种须相符·缺失阻断) | #[2026-12-23] 整套/批量/合并EXCEL不再自动多下独立申报要素文件(工作簿末页sheet保留) | #[2026-12-23] 全单据新增下载PDF(打印另存·矢量清晰·零依赖) | #[2026-12-23] 印章两版化(档案seal无字+sealDecl报关仅供报关用;祥拓双版录入) | #[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261224：运抵国默认跟随最终目的国(手填保留)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -1882,7 +1882,7 @@ function renderOrders(){
       <td><select class="req" style="width:160px" onchange="setOrd('${o.id}','consignee',this.value)"><option value="">选收货人</option>${optStr(DB.parties.consignees,o.consignee)}</select></td>
       <td>${ordItems(o).length}</td>
       <td><button class="primary" ${ok?'':'disabled'} onclick="genDraft('${o.id}')">生成草单→</button> <button class="ghost small" onclick="delOrd('${o.id}')">删</button></td></tr>`;});
-  h+='</tbody></table><p class="seq">* 红框=必填红线；贸易国=买方所在地(如HK→110)、运抵国=货物实际到达国、产终国=中国、最终目的国=订单红线。四者独立录入。</p>';
+  h+='</tbody></table><p class="seq">* 红框=必填红线；贸易国=买方所在地(如HK→110)、运抵国=货物实际到达国、产终国=中国、最终目的国=订单红线。运抵国默认跟随最终目的国；手填不同国家(中转/转售)后保留人工值，清空即恢复跟随。</p>';
   document.getElementById('ordTable').innerHTML=h;
   renderMergePanel();
   updRail();
@@ -1898,7 +1898,17 @@ function delOrd(id){
   if(DB.sel.ord===id)DB.sel.ord=null;
   purgeOrphans();save();renderAll();
 }
-function setOrd(id,k,v){const o=DB.orders.find(x=>x.id===id);if(o){o[k]=v;save();renderOrders();}}
+function setOrd(id,k,v){const o=DB.orders.find(x=>x.id===id);if(!o)return;
+  if(k==='destCountry'){
+    const _old=o.destCountry;o.destCountry=v;
+    /* 2026-12-24 用户定稿：运抵国默认跟随最终目的国；仅跟随态(未填或此前等于旧最终目的国且非人工指定)同步，手填值保留(转售/中转口径) */
+    const _follow=!o.arrivalCountry||(!o._arrivalManual&&o.arrivalCountry===_old);
+    if(_follow){o.arrivalCountry=v||'';o._arrivalManual=false;}
+    else if(v&&o.arrivalCountry&&o.arrivalCountry!==v){alert('运抵国已手工指定为「'+o.arrivalCountry+'」，未随最终目的国变更；如需恢复跟随请清空运抵国。');}
+  }else if(k==='arrivalCountry'){
+    o.arrivalCountry=v;o._arrivalManual=!!v;   /* 手填非空=人工态；清空=恢复跟随 */
+  }else{o[k]=v;}
+  save();renderOrders();}
 
 /* ============== 阶段3 草单 ============== */
 function defaultHeader(o){
