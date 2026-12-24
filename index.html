@@ -153,7 +153,7 @@
 <header>
   <h1>🟦 出口单证一体化 V3</h1>
   <span class="sub">记录 → 订单 → 报关草单 → 整套单据</span>
-  <span class="sub" style="opacity:.75" title="#[2026-12-24] 出口公司收款账户精确匹配(户名须与主体一致·币种须相符·缺失阻断) | #[2026-12-23] 整套/批量/合并EXCEL不再自动多下独立申报要素文件(工作簿末页sheet保留) | #[2026-12-23] 全单据新增下载PDF(打印另存·矢量清晰·零依赖) | #[2026-12-23] 印章两版化(档案seal无字+sealDecl报关仅供报关用;祥拓双版录入) | #[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261224：出口公司银行账户精确匹配(户名一致+币种相符+缺失阻断)</span>
+  <span class="sub" style="opacity:.75" title="#[2026-12-24] 合同签订地点按境内发货人档案地址自动取数(城市名·建单快照·可手填覆盖) | #[2026-12-24] 出口公司收款账户精确匹配(户名须与主体一致·币种须相符·缺失阻断) | #[2026-12-23] 整套/批量/合并EXCEL不再自动多下独立申报要素文件(工作簿末页sheet保留) | #[2026-12-23] 全单据新增下载PDF(打印另存·矢量清晰·零依赖) | #[2026-12-23] 印章两版化(档案seal无字+sealDecl报关仅供报关用;祥拓双版录入) | #[2026-12-23] 客户发票Excel改用无字印章(其他单据保留仅供报关用) | 历史更新：新增询价单(整票)客户端/询价报价层分组基准改原始行(份数合计恒定)/跨供应商合并行还原防串货/供应商档案与归集关系改云端优先(身份同步到全员)/未维护纳税人身份阻断出单/每份单据卡片增加下载EXCEL(单份模板盖章)/黑名单新增防云端覆盖(脏标记保护)/隐藏名单改云端优先+脏标记/PAT保存/归并键加计量单位维度(不同单位自动分行·守恒)/255切段预算改按真实申报串算(复用specDetail·与A20同口径)后显示已保存状态/共享配置与凭证状态诊断区(按源隔离可视化)/销售合同货款账期按客户档案可配置(繁体硬约束)/账期必填+自定义模板兜底/电子印章按主体绑定/5个服装HS法定第一单位修正/商品库新增行表格时序修复+新增行字段可编辑+本地新增SKU行全链路可识别(可随共享配置发布)/询价单与销售报价单增加運輸方式與最終目的國(表外信息行,繁体)/运输方式7类全量繁体/繁简线单据渲染后统一关卡(数据值一并转,消除HTML与Excel不一致)/A20规格型号255字节超限监控+锁定硬阻断+自动归并建议">构建 v20261224：合同签订地点自动取自发货人档案地址(東莞/深圳·建单快照)</span>
   <span class="spacer"></span>
   <button class="ghost small" id="cloudBadge" onclick="openSharedPanel()" style="color:var(--mut)">☁ 配置同步中…</button>
   <!-- 2026-10-12：「清空本地数据」按钮已隐藏（破坏性最高却常驻顶栏，误触=业务流水不可逆全灭）。resetAll 函数保留；确需清空时控制台执行 localStorage.removeItem('exp3_data_v1');location.reload() -->
@@ -1890,7 +1890,7 @@ function setOrd(id,k,v){const o=DB.orders.find(x=>x.id===id);if(o){o[k]=v;save()
 function defaultHeader(o){
   return {no:o.no||'',shipper:(o.shipper||DB.parties.shippers[0]),buyer:(o.shipper||DB.parties.shippers[0]),consignee:o.consignee||DB.parties.consignees[0],prodUnit:(o.shipper||DB.parties.shippers[0]), /* v3.8.1 三字段恒等(修v3.8接线遗漏:原buyer=buyerParties[0]/prodUnit=shippers[0]不随订单所选发货人,会触发A10阻断) */
     partyA:{name:'',addr:'',contact:'',email:''},partyB:{name:'',addr:'',contact:'',email:''},
-    signPlace:'【東莞】',signDate:today(),deliveryDate:'',
+    signPlace:signPlaceOf(o.shipper||DB.parties.shippers[0])||'【東莞】',signDate:today(),deliveryDate:'',   /* 2026-12-24 签订地点自动取自发货人档案地址 */
     deliveryPlace:'',tradeMode:o.tradeMode||'0110 一般贸易',transMode:o.transMode||'2 水路运输',tradeTerm:o.tradeTerm||'FOB',port:'',levy:'1 照章征税',
     currency:o.currency,destCountry:o.destCountry,tradeCountry:o.tradeCountry||'中国香港',arrivalCountry:o.arrivalCountry||o.destCountry,originCountry:o.originCountry||'中国',declDate:today(),
     preNo:'',customsNo:'',vehicle:'',billNo:'',levyNature:'',license:'',
@@ -2056,7 +2056,7 @@ function renderDrafts(){
     <div class="field"><label>成交方式</label><select onchange="setHeader('${d.id}','tradeTerm',this.value)">${opt(CODE.tradeTerm,H.tradeTerm)}</select></div>
     <div class="field"><label>币种</label><input value="${H.currency}" onchange="setHeader('${d.id}','currency',this.value)" placeholder="USD 美元/CNY 人民币/EUR 欧元"></div>
     <div class="field"><label>汇率(CNY→本币,留空用全局默认 ${DB.price.exch})</label><input type="number" step="0.0001" min="0" value="${H.exch||''}" onchange="setHeader('${d.id}','exch',this.value?+this.value:0)" placeholder="${DB.price.exch}"></div>
-    <div class="field"><label>合同簽訂地點</label><input value="${H.signPlace||'【東莞】'}" onchange="setHeader('${d.id}','signPlace',this.value)"></div>
+    <div class="field"><label>合同簽訂地點</label><input value="${H.signPlace||'【東莞】'}" onchange="setHeader('${d.id}','signPlace',this.value)"><span style="font-size:11px;color:var(--mut);margin-top:2px;display:block">自动取自境内发货人档案地址（可手填覆盖）</span></div>
     <div class="field"><label>合同簽訂日期</label><input type="date" value="${H.signDate||''}" onchange="setHeader('${d.id}','signDate',this.value)"></div>
     <div class="field"><label>采購合同簽訂日期</label><input type="date" value="${H.pSignDate||H.signDate||''}" onchange="setHeader('${d.id}','pSignDate',this.value)"></div>
     <div class="field"><label><span style="color:#d33;font-weight:bold">*</span>销售交货日期(销售合同)</label><input type="date" value="${H.deliveryDate||''}" onchange="setHeader('${d.id}','deliveryDate',this.value)"></div>
@@ -2199,7 +2199,9 @@ function reapplyPricePolicyAfter(did){
   const d=DB.drafts.find(x=>x.id===did);
   if(d&&!d.confirmed&&(d.rawLines||d.lines||[]).length)reapplyPricePolicy(did,true);
 }
-function setHeader(did,f,v){const d=DB.drafts.find(x=>x.id===did);if(!d)return;const dot=f.indexOf('.');if(dot>0){const k=f.slice(0,dot),sk=f.slice(dot+1);if(!d.header[k]||typeof d.header[k]!=='object')d.header[k]={};d.header[k][sk]=v;}else{d.header[f]=v;if(f==='shipper'){d.header.prodUnit=v;d.header.buyer=v;/* v3.8.1 三字段恒等(用户2026-11-19确认):境内发货人=采购主体=生产销售单位 */const c=(DB.parties.codes&&DB.parties.codes[v])||{};d.header.shipperUSCI=c.usci||'';d.header.shipperReg=c.reg||'';d.header.prodUSCI=c.usci||'';}if(f==='buyer'){d.header.shipper=v;d.header.prodUnit=v;const c2=(DB.parties.codes&&DB.parties.codes[v])||{};d.header.shipperUSCI=c2.usci||'';d.header.shipperReg=c2.reg||'';d.header.prodUSCI=c2.usci||'';}/* 主体变更 → 销售合同甲乙方自动跟随(档案引用) */if(f==='shipper'||f==='consignee'||f==='buyer'){ /* v3.10.13f buyer分支补快照重建: 恒等联动改发货人后 partyA/partyB 旧快照不刷新(销售合同乙方仍显示旧主体) */ const pa=partyProfile(d.header.consignee),pb=partyProfile(d.header.shipper);d.header.partyA={name:d.header.consignee||'',addr:pa.addr||'',contact:pa.contact||'',email:pa.email||''};d.header.partyB={name:d.header.shipper||'',addr:pb.addr||'',contact:pb.contact||'',email:pb.email||'',tel:pb.tel||'',phone:pb.phone||''};}}   /* v3.11 换收货人后请点草单「重算价格」按新客户体系重算 */save();renderDrafts();}
+function setHeader(did,f,v){const d=DB.drafts.find(x=>x.id===did);if(!d)return;const dot=f.indexOf('.');if(dot>0){const k=f.slice(0,dot),sk=f.slice(dot+1);if(!d.header[k]||typeof d.header[k]!=='object')d.header[k]={};d.header[k][sk]=v;}else{d.header[f]=v;if(f==='shipper'){d.header.prodUnit=v;d.header.buyer=v;/* v3.8.1 三字段恒等(用户2026-11-19确认):境内发货人=采购主体=生产销售单位 */const c=(DB.parties.codes&&DB.parties.codes[v])||{};d.header.shipperUSCI=c.usci||'';d.header.shipperReg=c.reg||'';d.header.prodUSCI=c.usci||'';}if(f==='buyer'){d.header.shipper=v;d.header.prodUnit=v;const c2=(DB.parties.codes&&DB.parties.codes[v])||{};d.header.shipperUSCI=c2.usci||'';d.header.shipperReg=c2.reg||'';d.header.prodUSCI=c2.usci||'';}/* 主体变更 → 销售合同甲乙方自动跟随(档案引用) */if(f==='shipper'||f==='consignee'||f==='buyer'){ /* v3.10.13f buyer分支补快照重建: 恒等联动改发货人后 partyA/partyB 旧快照不刷新(销售合同乙方仍显示旧主体) */ const pa=partyProfile(d.header.consignee),pb=partyProfile(d.header.shipper);d.header.partyA={name:d.header.consignee||'',addr:pa.addr||'',contact:pa.contact||'',email:pa.email||''};d.header.partyB={name:d.header.shipper||'',addr:pb.addr||'',contact:pb.contact||'',email:pb.email||'',tel:pb.tel||'',phone:pb.phone||''};}}   /* v3.11 换收货人后请点草单「重算价格」按新客户体系重算 */  if(f==='shipper'&&!d.header._signPlaceManual){const _sp=signPlaceOf(v);if(_sp)d.header.signPlace=_sp;}   /* 2026-12-24 签订地点跟随发货人（手填后不覆盖） */
+  if(f==='signPlace')d.header._signPlaceManual=true;   /* 手填标记 */
+save();renderDrafts();}
 function setLine(did,i,k,v){const d=DB.drafts.find(x=>x.id===did);if(!d)return;d.lines[i][k]=v;
   /* 单写多读第二批（2026-10-15）：手工修改记入覆盖层——记录刷新重建行后可重新应用 */
   d.overrides=d.overrides||[];
@@ -5389,6 +5391,30 @@ function needShipperAcct(type){return ['客户发票','Invoice发票','销售合
 function partyProfile(name){return (DB.parties.profiles&&DB.parties.profiles[name])||{};}
 /* 交货地点清洗（2026-10-13 用户要求）：档案地址兜底时去掉「N室」段（如 601室）；仅作用于兜底值，表头手填值保持原样 */
 function cleanDeliveryPlace(s){return String(s||'').replace(/[,，]?\s*\d+室/g,'').trim();}
+/* 签订地点自动取数（2026-12-24 用户定稿）：从主体档案地址提取城市名，不含"市"字
+   例：廣東省東莞市厚街鎮…→ 東莞；深圳市南山區…→ 深圳；英文地址/无"市"→ 空（保留手填）
+   取值来源优先销售合同繁体地址 scAddr（天然繁体），缺失回落 addr 再 hardT */
+function parseSignPlace(addr){
+  const s=String(addr||'').trim();
+  if(!s) return '';
+  const BADPRE=['菜','超','集','闹','夜','广','上','市','全','大'];   /* 菜市场/超市/集市等误匹配首字 */
+  for(let i=0;i<s.length;i++){
+    if(s.charAt(i)!=='市') continue;
+    const pre=s.slice(Math.max(0,i-2),i);
+    if(!pre) continue;
+    if(BADPRE.indexOf(pre.charAt(pre.length-1))>=0) continue;
+    if('省區区县縣盟州旗'.indexOf(pre.charAt(0))>=0) continue;   /* 通名开头说明取到的是上级行政区 */
+    return pre;
+  }
+  return '';
+}
+/* 签订地点取值：户名主体 → 档案地址 → 城市名；格式沿用既有【】样式 */
+function signPlaceOf(shipper){
+  const p=partyProfile(shipper||'')||{};
+  const src=p.scAddr||p.addr||'';
+  const city=parseSignPlace(src);
+  return city?('【'+city+'】'):'';
+}
 /* 发票号解析（2026-10-13 用户定稿）：INV+年月日6位(YYMMDD)+序号≥2位，如 INV26100101=2026-10-01 第01号 */
 function parseInvNo(v){
   const m=/^INV(\d{6})\d{2,}$/i.exec(String(v||'').trim());
